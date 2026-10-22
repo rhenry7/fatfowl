@@ -5,8 +5,8 @@ extends Node
 	$LargeBolt,
 ]
 var current_enemy_index := 0
-var display_duration := 60.0   # seconds per enemy
-var enemy_buffer := 30.0
+var display_duration := 20.0   # seconds per enemy
+var enemy_buffer := 10.0
 var initial_delay := 14.0 # set to 15 when deploying
 
 func _ready():

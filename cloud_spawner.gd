@@ -6,19 +6,19 @@ const NORMAL_CLOUD_TYPES := [
 	{
 		"enemy_type": "angry",
 		"min_speed": 10.0,
-		"max_speed": 50.0,
+		"max_speed": 1000.0,
 		"weight": 5.0,
 	},
 	{
 		"enemy_type": "happy",
 		"min_speed": 10.0,
-		"max_speed": 50.0,
+		"max_speed": 250.0,
 		"weight": 5.0,
 	},
 	{
 		"enemy_type": "sad",
 		"min_speed": 10.0,
-		"max_speed": 50.0,
+		"max_speed": 500.0,
 		"weight": 5.5,
 	},
 ]
@@ -26,7 +26,7 @@ const ADVANCED_CLOUD_TYPES := [
 	{
 		"enemy_type": "flex",
 		"min_speed": 10.0,
-		"max_speed": 150.0,
+		"max_speed": 500.0,
 		"weight": 3.0,
 		"hits_required": 1,
 		"kill_score": 300,
@@ -34,7 +34,7 @@ const ADVANCED_CLOUD_TYPES := [
 	{
 		"enemy_type": "spear",
 		"min_speed": 10.0,
-		"max_speed": 175.0,
+		"max_speed": 575.0,
 		"weight": 3.0,
 		"hits_required": 2,
 		"kill_score": 300,
@@ -42,7 +42,7 @@ const ADVANCED_CLOUD_TYPES := [
 	{
 		"enemy_type": "stab",
 		"min_speed": 10.0,
-		"max_speed": 100.0,
+		"max_speed": 500.0,
 		"weight": 1.5,
 		"hits_required": 2,
 		"kill_score": 300,
@@ -57,16 +57,16 @@ const ADVANCED_CLOUD_TYPES := [
 	},
 ]
 
-@export var max_active_enemies := 3
+@export var max_active_enemies := 5
 @export var normal_min_enemies_per_wave := 1
-@export var normal_max_enemies_per_wave := 2
+@export var normal_max_enemies_per_wave := 5
 @export var advanced_min_enemies_per_wave := 0
 @export var advanced_max_enemies_per_wave := 1
 @export var spawn_delay_min := 1.0
 @export var spawn_delay_max := 5.0
-@export var intra_wave_delay := 3.0
+@export var intra_wave_delay := 0.5
 @export var spawn_x_min := 2500.0
-@export var spawn_x_max := 3200.0
+@export var spawn_x_max := 3000.0
 @export var despawn_x := -1600.0
 @export var wave_speed_step := 100.0
 @export var wave_speed_max_bonus := 500.0
