@@ -1,150 +1,67 @@
 extends Node2D
+# Spawns clouds. wave_manager.gd decides how many, which types and how fast.
 
 const NORMAL_CLOUD_SCENE = preload("res://cloud_enemies.tscn")
 const ADVANCED_CLOUD_SCENE = preload("res://advanced_clouds.tscn")
-const NORMAL_CLOUD_TYPES := [
-	{
-		"enemy_type": "angry",
-		"min_speed": 10.0,
-		"max_speed": 1000.0,
-		"weight": 5.0,
-	},
-	{
-		"enemy_type": "happy",
-		"min_speed": 10.0,
-		"max_speed": 250.0,
-		"weight": 5.0,
-	},
-	{
-		"enemy_type": "sad",
-		"min_speed": 10.0,
-		"max_speed": 500.0,
-		"weight": 5.5,
-	},
-]
-const ADVANCED_CLOUD_TYPES := [
-	{
-		"enemy_type": "flex",
-		"min_speed": 10.0,
-		"max_speed": 500.0,
-		"weight": 3.0,
-		"hits_required": 1,
-		"kill_score": 300,
-	},
-	{
-		"enemy_type": "spear",
-		"min_speed": 10.0,
-		"max_speed": 575.0,
-		"weight": 3.0,
-		"hits_required": 2,
-		"kill_score": 300,
-	},
-	{
-		"enemy_type": "stab",
-		"min_speed": 10.0,
-		"max_speed": 500.0,
-		"weight": 1.5,
-		"hits_required": 2,
-		"kill_score": 300,
-	},
-	{
-		"enemy_type": "horse",
-		"min_speed": 10.0,
-		"max_speed": 25.0,
-		"weight": 1.0,
-		"hits_required": 3,
-		"kill_score": 300,
-	},
-]
 
-@export var max_active_enemies := 5
-@export var normal_min_enemies_per_wave := 1
-@export var normal_max_enemies_per_wave := 5
-@export var advanced_min_enemies_per_wave := 0
-@export var advanced_max_enemies_per_wave := 1
-@export var spawn_delay_min := 1.0
-@export var spawn_delay_max := 5.0
-@export var intra_wave_delay := 0.5
-@export var spawn_x_min := 2500.0
-@export var spawn_x_max := 3000.0
-@export var despawn_x := -1600.0
-@export var wave_speed_step := 100.0
-@export var wave_speed_max_bonus := 500.0
+# speed_scale multiplies the wave's cloud speed. weight is how common the type is.
+const CLOUD_TYPES := {
+	"happy": {"scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 0.9, "hits_required": 1, "kill_score": 100},
+	"sad": {"scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.0, "hits_required": 1, "kill_score": 100},
+	"angry": {"scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.2, "hits_required": 1, "kill_score": 100},
+	"flex": {"scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.0, "hits_required": 1, "kill_score": 300},
+	"spear": {"scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.1, "hits_required": 2, "kill_score": 300},
+	"stab": {"scene": ADVANCED_CLOUD_SCENE, "weight": 2.0, "speed_scale": 1.0, "hits_required": 2, "kill_score": 300},
+	"horse": {"scene": ADVANCED_CLOUD_SCENE, "weight": 1.5, "speed_scale": 0.7, "hits_required": 3, "kill_score": 300},
+}
 
-var _rng := RandomNumberGenerator.new()
-# Keeps later waves faster than earlier ones.
-var _wave_speed_bonus := 0.0
+# Just past the right edge of the screen.
+@export var spawn_x_min := 1350.0
+@export var spawn_x_max := 1650.0
+# Fully past the left edge. Advanced clouds are drawn further right, so they need more room.
+@export var despawn_x := -1500.0
+@export var advanced_despawn_x := -2100.0
+
+# Goes up whenever a wave starts or is stopped, so an old wave knows to quit.
+var _generation := 0
 
 func _ready() -> void:
-	_rng.randomize()
-	_clear_legacy_clouds()
-	await get_tree().process_frame
-	_spawn_loop()
-
-func _clear_legacy_clouds() -> void:
-	# The old scene had three hand-placed cloud variants as children.
-	# The new structure spawns reusable cloud instances instead.
+	# The scene still has three hand-placed clouds from an older version.
 	for child in get_children():
 		child.queue_free()
 
-func _spawn_loop() -> void:
-	while true:
-		if get_tree().paused or not visible:
+# Sends one wave of clouds and returns once every cloud has been killed or has flown past.
+func run_wave(wave: Dictionary) -> void:
+	_generation += 1
+	var generation := _generation
+
+	for i in range(int(wave["count"])):
+		while generation == _generation and _active_enemy_count() >= int(wave["max_active"]):
 			await get_tree().process_frame
-			max_active_enemies += 1
-			continue
+		if generation != _generation:
+			return
+		_spawn_enemy(wave)
+		await get_tree().create_timer(randf_range(wave["gap"][0], wave["gap"][1]), false).timeout
 
-		# Run the two pools separately so each wave can have its own size and pacing.
-		await _spawn_wave(
-			NORMAL_CLOUD_SCENE,
-			NORMAL_CLOUD_TYPES,
-			normal_min_enemies_per_wave,
-			normal_max_enemies_per_wave
-		)
-		await _spawn_wave(
-			ADVANCED_CLOUD_SCENE,
-			ADVANCED_CLOUD_TYPES,
-			advanced_min_enemies_per_wave,
-			advanced_max_enemies_per_wave
-		)
+	while generation == _generation and _active_enemy_count() > 0:
+		await get_tree().process_frame
 
-		var delay: float = _rng.randf_range(spawn_delay_min, spawn_delay_max)
-		await get_tree().create_timer(delay, false).timeout
+func stop() -> void:
+	_generation += 1
 
-func _spawn_wave(scene: PackedScene, enemy_types: Array, min_enemies: int, max_enemies: int) -> void:
-	var open_slots: int = max_active_enemies - _active_enemy_count()
-	if open_slots <= 0 or enemy_types.is_empty():
-		return
-
-	var wave_min: int = min(min_enemies, max_enemies)
-	var wave_max: int = max(min_enemies, max_enemies)
-	var wave_size: int = min(open_slots, _rng.randi_range(wave_min, wave_max))
-	if wave_size <= 0:
-		return
-
-	var wave_speed_bonus: float = _next_wave_speed_bonus()
-	for i in range(wave_size):
-		_spawn_enemy(scene, enemy_types, wave_speed_bonus)
-		if i < wave_size - 1:
-			await get_tree().create_timer(intra_wave_delay, false).timeout
-
-func _spawn_enemy(scene: PackedScene, enemy_types: Array, speed_bonus: float = 0.0) -> void:
-	var config: Dictionary = _pick_enemy_type(enemy_types)
+func _spawn_enemy(wave: Dictionary) -> void:
+	var type := _pick_enemy_type(wave["clouds"])
+	var config: Dictionary = CLOUD_TYPES[type].duplicate()
+	config["enemy_type"] = type
+	config["min_speed"] = wave["speed"][0] * config["speed_scale"]
+	config["max_speed"] = wave["speed"][1] * config["speed_scale"]
 	config["spawn_x_min"] = spawn_x_min
 	config["spawn_x_max"] = spawn_x_max
-	config["despawn_x"] = despawn_x
-	config["spawn_speed_bonus"] = speed_bonus
+	config["despawn_x"] = advanced_despawn_x if config["scene"] == ADVANCED_CLOUD_SCENE else despawn_x
 
-	var enemy: Node = scene.instantiate()
+	var enemy: Node = config["scene"].instantiate()
 	add_child(enemy)
-
-	if enemy.has_method("configure"):
-		enemy.configure(config)
-
-func _next_wave_speed_bonus() -> float:
-	var current_bonus: float = _wave_speed_bonus
-	_wave_speed_bonus = min(_wave_speed_bonus + wave_speed_step, wave_speed_max_bonus)
-	return current_bonus
+	enemy.configure(config)
 
 func _active_enemy_count() -> int:
 	var count := 0
@@ -153,16 +70,14 @@ func _active_enemy_count() -> int:
 			count += 1
 	return count
 
-func _pick_enemy_type(enemy_types: Array) -> Dictionary:
+func _pick_enemy_type(types: Array) -> String:
 	var total_weight := 0.0
+	for type in types:
+		total_weight += CLOUD_TYPES[type]["weight"]
 
-	for config in enemy_types:
-		total_weight += float(config.get("weight", 1.0))
-
-	var roll := _rng.randf() * total_weight
-	for config in enemy_types:
-		roll -= float(config.get("weight", 1.0))
+	var roll := randf() * total_weight
+	for type in types:
+		roll -= CLOUD_TYPES[type]["weight"]
 		if roll <= 0.0:
-			return config.duplicate()
-
-	return enemy_types.back().duplicate()
+			return type
+	return types.back()

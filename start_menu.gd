@@ -36,8 +36,8 @@ func _show_labels() -> void:
 	var body = Label.new()
 	body.text = (
 		"Avenge your family, destroy the gods! \n"
-		+ "Press 'A' and 'D' to go horizontally. 'SPACE' to fly \n"
-		+ "'L' to shoot. 'P' to pause.\n"
+		+ "'W' to fly, 'S' to go down, 'A' and 'D' to move. \n"
+		+ "'SPACE' to shoot. 'P' to pause.\n"
 		+ "Press 'SPACE' to start."
 	)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -52,7 +52,10 @@ func _show_labels() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept") and not game_started:
-		game_started = true
-		if canvas_layer:
-			canvas_layer.queue_free()
 		get_tree().current_scene._on_start_button_pressed()
+
+func dismiss() -> void:
+	game_started = true
+	if canvas_layer:
+		canvas_layer.queue_free()
+		canvas_layer = null

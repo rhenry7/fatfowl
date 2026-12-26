@@ -32,6 +32,7 @@ func deactivate():
 			child.disabled = true
 
 func activate():
+	hit_count = 0
 	visible = true
 	set_physics_process(true)
 	set_process(true)

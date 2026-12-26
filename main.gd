@@ -1,4 +1,5 @@
 extends Node2D
+const WAVE_MANAGER = preload("res://wave_manager.gd")
 @onready var startMenu = $"Control"
 @onready var lifebar = $"Pausable/UI"
 @onready var cloudEnemies = $"Pausable/CloudEnemies"
@@ -12,6 +13,7 @@ extends Node2D
 @onready var zeusFingerGun = $Pausable/Enemies/ZeusFingerGun
 @onready var zeusSnake = $Pausable/BossEnemies/ZeusSnake
 @onready var zeusBossHead = $Pausable/BossEnemies/ZeusBossHead
+var waveManager: Node
 
 
 # Called when the node enters the scene tree for the first time.
@@ -31,7 +33,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = true
 	zeusFist.position = Vector2(2000, 2000)
-	pass # Replace with function body.
+	waveManager = WAVE_MANAGER.new()
+	waveManager.name = "WaveManager"
+	$Pausable.add_child(waveManager)
 
 func toggle_pause() -> void:
 	get_tree().paused = !get_tree().paused
@@ -60,15 +64,12 @@ func _on_start_button_pressed() -> void:
 	#tween.tween_property(startMenu, "modulate:a", 0.0, 1.0).from(1.0)
 	#await tween.finished
 	startMenu.visible = false
+	$Control/StartMenu.dismiss()
 	lifebar.visible = true
 	cloudEnemies.visible = true
 	zeusBody.visible = true
 	player.visible = true
+	lightning.visible = true
 	await get_tree().create_timer(1, false, true).timeout
 	get_tree().current_scene.get_node("Pausable/Audio/Prepare").play()
-	await get_tree().create_timer(3, false, true).timeout
-	get_tree().current_scene.get_node("Pausable/Audio/Thunder").play()
-	surfer.visible = true
-	lightning.visible = true
-	lightningBolt4.visible = true
-	lightningBolt3.visible = true
+	waveManager.start()

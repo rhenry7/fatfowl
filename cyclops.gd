@@ -3,8 +3,8 @@ extends CloudBase
 
 @export var min_speed: float = 100.0
 @export var max_speed: float = 200.0
-@export var spawn_x_min: float = 2500.0
-@export var spawn_x_max: float = 3200.0
+@export var spawn_x_min: float = 1400.0
+@export var spawn_x_max: float = 1600.0
 @export var despawn_x: float = -2000.0
 @export var respawn_delay: float = 60.0
 @onready var animated_sprite: AnimatedSprite2D = $Sprite2D

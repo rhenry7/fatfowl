@@ -1,5 +1,5 @@
 extends CharacterBody2D
-const GRAVITY = 0
+const GRAVITY = 100.0
 # const FLAP_STRENGTH = -350.0 # original speed
 var FLAP_STRENGTH = -350.0
 const FLAP_STRENGTH_X = 400.0
@@ -169,7 +169,7 @@ func add_fire_heat_max(amount: float) -> void:
 	dash_bar.max_value = FIRE_HEAT_MAX
 
 func add_max_hearts() -> void:
-	MAX_HEARTS += 1
+	MAX_HEARTS = mini(MAX_HEARTS + 1, hearts_container.get_child_count())
 
 func add_flap_strength(amount: float) -> void:
 	FLAP_STRENGTH -= amount
@@ -240,11 +240,12 @@ func _show_game_over_stats() -> void:
 	var color = Color8(33, 27, 197)
 
 	var container = VBoxContainer.new()
-	container.position = vp_center + Vector2(-480, -300)
+	container.position = vp_center + Vector2(-480, -375)
 	container.custom_minimum_size = Vector2(520, 340)
 	container.alignment = BoxContainer.ALIGNMENT_CENTER
 
 	var stats = [
+		["Wave Reached", get_tree().current_scene.waveManager.current_wave],
 		["Shots Fired", shots_fired],
 		["Enemies Killed", enemies_killed],
 		["Accuracy", int((enemies_killed / float(shots_fired)) * 100) if shots_fired > 0 else 0],

@@ -1,0 +1,346 @@
+extends Node
+# Runs the whole difficulty curve. Every enemy in the game is switched on and off from here.
+#
+# To retune the game, edit WAVES below:
+#   title       small text under "Wave N Start!"
+#   clouds      cloud types that can appear (see CLOUD_TYPES in cloud_spawner.gd)
+#   count       how many clouds the wave sends in total
+#   max_active  how many clouds can be alive at the same time
+#   speed       [slowest, fastest] cloud speed in pixels per second
+#   gap         [shortest, longest] pause between clouds in seconds
+#   lanes       optional background hazards. Each lane runs ONE hazard at a time and
+#               rotates through its list; two lanes means two hazards at once.
+#   targets     optional big enemies. The wave lasts until they are beaten or gone.
+
+signal wave_started(number: int)
+signal wave_cleared(number: int)
+
+const FONT := preload("res://Greek-Freak.ttf")
+
+# Change this to jump straight to a later wave while testing.
+const FIRST_WAVE := 1
+
+const WAVES: Array[Dictionary] = [
+	{"title": "", "clouds": ["happy"],
+		"count": 2, "max_active": 1, "speed": [220, 260], "gap": [1.0, 1.5]},
+	{"title": "", "clouds": ["happy", "sad"],
+		"count": 4, "max_active": 2, "speed": [230, 290], "gap": [2.0, 3.0]},
+	{"title": "Angry clouds!", "clouds": ["happy", "sad", "angry"],
+		"count": 6, "max_active": 3, "speed": [250, 330], "gap": [1.8, 2.8]},
+	{"title": "Stronger clouds!", "clouds": ["sad", "angry", "flex"],
+		"count": 7, "max_active": 3, "speed": [260, 350], "gap": [1.8, 2.8]},
+	{"title": "Armed clouds!", "clouds": ["angry", "flex", "spear", "stab"],
+		"count": 8, "max_active": 3, "speed": [270, 370], "gap": [1.6, 2.6]},
+	{"title": "Beware the fist of Zeus!", "clouds": ["happy", "sad", "angry"],
+		"count": 8, "max_active": 3, "speed": [260, 350], "gap": [2.0, 3.0],
+		"lanes": [["fist"]]},
+	{"title": "Zeus reaches for you!", "clouds": ["sad", "angry", "flex", "horse"],
+		"count": 9, "max_active": 3, "speed": [270, 370], "gap": [2.0, 3.0],
+		"lanes": [["grabber", "fist"]]},
+	{"title": "Lightning strikes!", "clouds": ["happy", "angry", "spear"],
+		"count": 9, "max_active": 3, "speed": [270, 370], "gap": [2.0, 3.0],
+		"lanes": [["bolt"]]},
+	{"title": "The Cyclops!", "clouds": ["happy", "sad", "angry"],
+		"count": 6, "max_active": 2, "speed": [270, 370], "gap": [2.5, 3.5],
+		"targets": ["cyclops"]},
+	{"title": "The Harpy!", "clouds": ["angry", "flex", "stab"],
+		"count": 8, "max_active": 3, "speed": [280, 390], "gap": [2.0, 3.0],
+		"targets": ["harpy"]},
+	{"title": "Zeus takes aim!", "clouds": ["angry", "flex", "spear", "stab"],
+		"count": 10, "max_active": 3, "speed": [290, 410], "gap": [1.8, 2.8],
+		"lanes": [["finger_gun", "low_fist"], ["bolt"]]},
+	{"title": "Boss: The Serpent!", "clouds": ["happy", "sad"],
+		"count": 5, "max_active": 2, "speed": [260, 340], "gap": [4.0, 6.0],
+		"targets": ["snake"]},
+	{"title": "Boss: Face of Zeus!", "clouds": ["sad", "angry"],
+		"count": 7, "max_active": 2, "speed": [270, 360], "gap": [3.0, 4.5],
+		"targets": ["zeus_head"]},
+]
+
+# "time" is how long a hazard stays before its lane rotates. "max_time" is how long a target
+# stays if it is not beaten. The hands take 6.5-7s per sweep, so their times cover two sweeps.
+const HAZARDS := {
+	"fist": {"path": "Enemies/ZeusFist", "time": 13.0},
+	"grabber": {"path": "Enemies/ZeusHurtBox", "time": 14.0},
+	"low_fist": {"path": "Enemies2/ZeusFist", "time": 13.0},
+	"finger_gun": {"path": "Enemies/ZeusFingerGun", "time": 14.0},
+	"bolt": {"path": "Enemies2/LargeBolt", "time": 16.0},
+	"second_bolt": {"path": "Enemies3/LargeBolt", "time": 16.0},
+	"cyclops": {"path": "RoamingEnemies/Cyclops", "max_time": 45.0},
+	"harpy": {"path": "RoamingEnemies/Harpy", "max_time": 45.0},
+	"snake": {"path": "BossEnemies/ZeusSnake", "max_time": 60.0},
+	# The Zeus head cannot be damaged, so this wave is about surviving it.
+	"zeus_head": {"path": "BossEnemies/ZeusBossHead", "max_time": 30.0},
+}
+const HAZARD_GROUPS := ["Enemies", "Enemies2", "Enemies3", "Enemies4", "BossEnemies", "RoamingEnemies"]
+
+const ANNOUNCE_TIME := 3.0
+const LANE_REST_TIME := 3.0
+const FADE_TIME := 0.5
+# New hazards fade in and cannot hurt the bird until this has passed.
+const WARNING_TIME := 1.0
+const CLEAR_BONUS := 500
+const CONTROLS_TEXT := "W: Fly    S: Down    A / D: Move    SPACE: Shoot    P: Pause"
+
+var current_wave := 0
+
+var _running := false
+# Goes up whenever a wave begins or ends, so leftover lanes know to stop.
+var _generation := 0
+var _active_hazards: Array[String] = []
+var _pending_targets := 0
+var _fades := {}
+
+var _announcer: CanvasLayer
+var _title: Label
+var _subtitle: Label
+var _wave_label: Label
+
+@onready var _world: Node = get_parent()
+@onready var _spawner: Node = _world.get_node("CloudEnemies")
+@onready var _bird: Node = _world.get_node("Bird")
+
+func _ready() -> void:
+	_build_announcer()
+	_build_hud()
+	for group_name in HAZARD_GROUPS:
+		for enemy in _world.get_node(group_name).get_children():
+			_switch_off(enemy)
+
+func start(first_wave: int = FIRST_WAVE) -> void:
+	if _running:
+		return
+	_running = true
+	current_wave = first_wave - 1
+	while _running:
+		current_wave += 1
+		await _play_wave(_wave_config(current_wave))
+
+func stop() -> void:
+	_running = false
+	_generation += 1
+	_spawner.stop()
+	_announcer.visible = false
+	for key in _active_hazards.duplicate():
+		_hazard_off(key)
+
+func _process(_delta: float) -> void:
+	if _running and _bird.IS_DEAD:
+		stop()
+
+# --- Waves ---
+
+func _play_wave(wave: Dictionary) -> void:
+	_wave_label.text = "Wave %d" % current_wave
+	wave_started.emit(current_wave)
+	await _announce("Wave %d Start!" % current_wave, wave.get("title", ""), ANNOUNCE_TIME)
+	if not _running:
+		return
+
+	_generation += 1
+	var generation := _generation
+	_pending_targets = 0
+	for lane in wave.get("lanes", []):
+		_run_lane(lane, generation)
+	for target in wave.get("targets", []):
+		_pending_targets += 1
+		_run_target(target, generation)
+
+	await _spawner.run_wave(wave)
+	while _running and _pending_targets > 0:
+		await get_tree().process_frame
+	if not _running:
+		return
+
+	_generation += 1
+	for key in _active_hazards.duplicate():
+		_hazard_off(key)
+	await _reward_wave()
+
+func _reward_wave() -> void:
+	wave_cleared.emit(current_wave)
+	var bonus := CLEAR_BONUS * current_wave
+	_bird.add_coin(bonus)
+	var reward := "+%d" % bonus
+	if _bird.HEARTS < _bird.MAX_HEARTS:
+		_bird.heal(1)
+		reward += "   +1 Life"
+	_world.get_node("Audio/Coin").play()
+	await _announce("Wave %d Cleared!" % current_wave, reward, 2.5)
+
+func _wave_config(number: int) -> Dictionary:
+	if number <= WAVES.size():
+		return WAVES[number - 1]
+	return _endless_wave(number)
+
+# After the scripted waves the game keeps going, getting a little harder each time.
+func _endless_wave(number: int) -> Dictionary:
+	var extra := number - WAVES.size()
+	var wave := {
+		"title": "The gods are furious!",
+		"clouds": ["happy", "sad", "angry", "flex", "spear", "stab", "horse"],
+		"count": mini(9 + extra, 20),
+		"max_active": mini(3 + extra / 3, 6),
+		"speed": [mini(290 + extra * 10, 450), mini(410 + extra * 15, 650)],
+		"gap": [maxf(1.8 - extra * 0.1, 0.8), maxf(2.8 - extra * 0.1, 1.6)],
+	}
+	var arms := ["fist", "grabber", "low_fist", "finger_gun"]
+	arms.shuffle()
+	if extra % 3 == 0:
+		wave["targets"] = [["snake", "zeus_head"].pick_random()]
+	else:
+		wave["lanes"] = [arms, ["bolt", "second_bolt"]]
+		if extra % 3 == 2:
+			wave["targets"] = [["cyclops", "harpy"].pick_random()]
+	return wave
+
+# --- Hazards ---
+
+func _run_lane(keys: Array, generation: int) -> void:
+	var index := 0
+	while generation == _generation:
+		var key: String = keys[index % keys.size()]
+		_hazard_on(key)
+		# A lane with a single hazard just leaves it running for the whole wave.
+		if keys.size() == 1:
+			return
+		await _wait(HAZARDS[key]["time"])
+		if generation != _generation:
+			return
+		_hazard_off(key)
+		await _wait(LANE_REST_TIME)
+		index += 1
+
+func _run_target(key: String, generation: int) -> void:
+	_hazard_on(key)
+	var target := _hazard(key)
+	var time_left: float = HAZARDS[key]["max_time"]
+	var has_appeared := false
+	while generation == _generation and time_left > 0.0:
+		await get_tree().process_frame
+		if get_tree().paused:
+			continue
+		time_left -= get_process_delta_time()
+		# Targets hide themselves when they are killed or fly off the left side.
+		if target.visible:
+			has_appeared = true
+		elif has_appeared:
+			break
+	if generation != _generation:
+		return
+	_hazard_off(key)
+	_pending_targets -= 1
+
+func _hazard(key: String) -> Area2D:
+	return _world.get_node(HAZARDS[key]["path"])
+
+func _hazard_on(key: String) -> void:
+	var enemy := _hazard(key)
+	_stop_fade(key)
+	_active_hazards.append(key)
+	enemy.process_mode = Node.PROCESS_MODE_INHERIT
+	if enemy.has_method("activate"):
+		enemy.activate()
+
+	if key in ["bolt", "second_bolt"]:
+		# Bolts fade themselves in and arm themselves once they are fully visible.
+		enemy.disable_collision()
+		_world.get_node("Audio/Thunder").play()
+		return
+	if key in ["cyclops", "harpy"]:
+		# These fly in from off screen, so they need no warning.
+		enemy.modulate.a = 1.0
+		return
+
+	enemy.modulate.a = 0.0
+	enemy.monitoring = false
+	var fade := create_tween()
+	fade.tween_property(enemy, "modulate:a", 1.0, WARNING_TIME)
+	fade.tween_callback(enemy.set.bind("monitoring", true))
+	_fades[key] = fade
+
+func _hazard_off(key: String) -> void:
+	_active_hazards.erase(key)
+	_stop_fade(key)
+	var enemy := _hazard(key)
+	if not enemy.visible or not _running:
+		_switch_off(enemy)
+		return
+	# Stop it right away so it is harmless, then fade out what is left on screen.
+	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	var fade := create_tween()
+	fade.tween_property(enemy, "modulate:a", 0.0, FADE_TIME)
+	fade.tween_callback(_switch_off.bind(enemy))
+	_fades[key] = fade
+
+func _stop_fade(key: String) -> void:
+	if _fades.has(key):
+		_fades[key].kill()
+		_fades.erase(key)
+
+func _switch_off(enemy: Node) -> void:
+	if enemy.has_method("deactivate"):
+		enemy.deactivate()
+	enemy.visible = false
+	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds, false).timeout
+
+# --- Announcements ---
+
+func _build_announcer() -> void:
+	_announcer = CanvasLayer.new()
+	_announcer.layer = 2
+	_announcer.visible = false
+	add_child(_announcer)
+
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_announcer.add_child(box)
+	_title = _make_label(200)
+	_subtitle = _make_label(90)
+	box.add_child(_title)
+	box.add_child(_subtitle)
+
+# Top row of the screen: controls on the far left, current wave on the far right.
+func _build_hud() -> void:
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	row.offset_left = 69
+	row.offset_right = -69
+	row.offset_top = 40
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world.get_node("UI").add_child(row)
+
+	var controls := _make_label(44)
+	# The Greek font is hard to read at this size.
+	controls.remove_theme_font_override("font")
+	controls.text = CONTROLS_TEXT
+	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(controls)
+
+	_wave_label = _make_label(90)
+	row.add_child(_wave_label)
+
+func _make_label(font_size: int) -> Label:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", FONT)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	return label
+
+func _announce(text: String, subtext: String, duration: float) -> void:
+	_title.text = text
+	_subtitle.text = subtext
+	_announcer.visible = true
+	var flash := create_tween().set_loops()
+	flash.tween_property(_title, "modulate:a", 0.15, 0.25).from(1.0)
+	flash.tween_property(_title, "modulate:a", 1.0, 0.25)
+	await _wait(duration)
+	flash.kill()
+	_announcer.visible = false
