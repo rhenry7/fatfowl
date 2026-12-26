@@ -5,7 +5,9 @@ extends Node
 #   title       small text under "Wave N Start!"
 #
 # Formation waves (clouds line up on the right and dive at the bird):
-#   squads      groups that fly in one after another; each entry is one cloud
+#   squads      groups that fly in one after another: lists of clouds, or shapes such as
+#               a V or a snake (see the top of cloud_spawner.gd)
+#   shields     optional; leaders can only be hurt while they wind up and dive
 #   divers      how many clouds (or convoys) may dive at the same time
 #   dive_speed  dive speed in pixels per second
 #   gap         [shortest, longest] pause between dives in seconds
@@ -36,28 +38,38 @@ const WAVES: Array[Dictionary] = [
 	{"title": "", "clouds": ["happy", "sad"],
 		"count": 4, "max_active": 2, "speed": [230, 290], "gap": [2.0, 3.0]},
 	{"title": "Cloud formation!", "divers": 2, "dive_speed": 520, "gap": [1.4, 2.2],
-		"squads": [["happy", "happy", "happy", "happy"], ["sad", "sad", "sad", "sad"], ["angry", "angry", "angry", "angry"]]},
-	{"title": "Angry clouds!", "divers": 2, "dive_speed": 570, "gap": [1.2, 2.0],
-		"squads": [["angry", "angry", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["flex", "flex"], ["angry", "angry", "angry", "angry"]]},
-	{"title": "Armed convoys!", "divers": 2, "dive_speed": 610, "gap": [1.1, 1.8],
-		"squads": [["spear", "angry", "angry"], ["happy", "happy", "happy", "happy"], ["stab", "angry", "angry"], ["sad", "sad", "sad", "sad"]]},
+		"squads": [["happy", "happy", "happy", "happy"], ["sad", "sad", "sad", "sad"],
+			["angry", "angry", "angry", "angry"]]},
+	{"title": "The V!", "divers": 2, "dive_speed": 570, "gap": [1.2, 2.0],
+		"squads": [["sad", "sad", "sad", "sad"], ["angry", "angry", "angry"],
+			{"shape": "v", "head": "flex", "body": "angry", "count": 7}]},
+	{"title": "The Snake!", "divers": 2, "dive_speed": 600, "gap": [1.1, 1.8],
+		"squads": [["happy", "happy", "happy", "happy"], ["flex", "flex"],
+			{"shape": "snake", "head": "spear", "body": "sad", "count": 6}]},
 	{"title": "Beware the fist of Zeus!", "divers": 2, "dive_speed": 630, "gap": [1.2, 1.9],
-		"squads": [["horse", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["flex", "flex"], ["happy", "happy", "happy", "happy"], ["spear", "angry", "angry"]],
+		"squads": [["sad", "sad", "sad", "sad"],
+			{"shape": "v", "head": "stab", "body": "angry", "count": 7},
+			{"shape": "snake", "head": "spear", "body": "happy", "count": 6}],
 		"lanes": [["fist"]]},
-	{"title": "Zeus reaches for you!", "divers": 3, "dive_speed": 660, "gap": [1.1, 1.8],
-		"squads": [["spear", "angry", "angry"], ["happy", "happy", "happy", "happy"], ["horse", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["stab", "angry", "angry"]],
+	{"title": "Double snake!", "divers": 2, "dive_speed": 650, "gap": [1.1, 1.8],
+		"squads": [["angry", "angry", "angry", "angry"], ["flex", "flex"],
+			{"shape": "double_snake", "head": "spear", "body": "sad", "count": 6}],
 		"lanes": [["grabber", "fist"]]},
-	{"title": "Lightning strikes!", "divers": 3, "dive_speed": 670, "gap": [1.1, 1.8],
-		"squads": [["stab", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["flex", "flex"], ["angry", "angry", "angry", "angry"], ["spear", "happy", "happy"]],
+	{"title": "Pegasus rides the lightning!", "divers": 3, "dive_speed": 670, "gap": [1.1, 1.8],
+		"squads": [["stab", "angry", "angry"], ["happy", "happy", "happy", "happy"],
+			{"shape": "double_snake", "head": "horse", "body": "angry", "count": 5}],
 		"lanes": [["bolt"]]},
-	{"title": "The Cyclops!", "divers": 2, "dive_speed": 670, "gap": [1.3, 2.0],
-		"squads": [["angry", "angry", "angry", "angry"], ["spear", "angry", "angry"], ["happy", "happy", "happy", "happy"]],
+	{"title": "The Cyclops and his armada!", "divers": 3, "dive_speed": 680, "gap": [1.2, 1.9],
+		"squads": [["sad", "sad", "sad", "sad"],
+			{"shape": "armada", "head": "spear", "body": "happy", "count": 5, "v_head": "stab", "v_body": "angry"}],
 		"targets": ["cyclops"]},
-	{"title": "The Harpy!", "divers": 3, "dive_speed": 690, "gap": [1.2, 1.9],
-		"squads": [["flex", "flex"], ["angry", "angry", "angry", "angry"], ["stab", "angry", "angry"], ["happy", "happy", "happy", "happy"]],
+	{"title": "The Harpy! Shields up!", "divers": 3, "dive_speed": 690, "gap": [1.2, 1.9], "shields": true,
+		"squads": [["spear", "stab"], ["angry", "angry", "angry", "angry"],
+			{"shape": "v", "head": "horse", "body": "angry", "count": 7}],
 		"targets": ["harpy"]},
-	{"title": "Zeus takes aim!", "divers": 3, "dive_speed": 710, "gap": [1.1, 1.8],
-		"squads": [["spear", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["stab", "angry", "angry"], ["happy", "happy", "happy", "happy"], ["horse", "angry", "angry"]],
+	{"title": "Zeus takes aim!", "divers": 3, "dive_speed": 710, "gap": [1.1, 1.8], "shields": true,
+		"squads": [["flex", "flex"], ["sad", "sad", "sad", "sad"],
+			{"shape": "armada", "head": "horse", "body": "angry", "count": 5, "v_head": "spear", "v_body": "angry"}],
 		"lanes": [["finger_gun", "low_fist"], ["bolt"]]},
 	{"title": "Boss: The Serpent!", "clouds": ["happy", "sad", "angry"],
 		"count": 9, "max_active": 3, "speed": [380, 520], "gap": [2.0, 3.5],
@@ -68,7 +80,7 @@ const WAVES: Array[Dictionary] = [
 ]
 
 # "time" is how long a hazard stays before its lane rotates. "max_time" is how long a target
-# stays if it is not beaten. The hands take 6.5-7s per sweep, so their times cover two sweeps.
+# stays if it is not beaten, and "hp" is how many hits it takes. The hands take 6.5-7s per sweep, so their times cover two sweeps.
 const HAZARDS := {
 	"fist": {"path": "Enemies/ZeusFist", "time": 13.0},
 	"grabber": {"path": "Enemies/ZeusHurtBox", "time": 14.0},
@@ -76,11 +88,10 @@ const HAZARDS := {
 	"finger_gun": {"path": "Enemies/ZeusFingerGun", "time": 14.0},
 	"bolt": {"path": "Enemies2/LargeBolt", "time": 16.0},
 	"second_bolt": {"path": "Enemies3/LargeBolt", "time": 16.0},
-	"cyclops": {"path": "RoamingEnemies/Cyclops", "max_time": 45.0},
-	"harpy": {"path": "RoamingEnemies/Harpy", "max_time": 45.0},
-	"snake": {"path": "BossEnemies/ZeusSnake", "max_time": 60.0},
-	# The Zeus head cannot be damaged, so this wave is about surviving it.
-	"zeus_head": {"path": "BossEnemies/ZeusBossHead", "max_time": 30.0},
+	"cyclops": {"path": "RoamingEnemies/Cyclops", "max_time": 45.0, "hp": 14, "score": 2000},
+	"harpy": {"path": "RoamingEnemies/Harpy", "max_time": 45.0, "hp": 10, "score": 2000},
+	"snake": {"path": "BossEnemies/ZeusSnake", "max_time": 60.0, "hp": 40, "score": 5000},
+	"zeus_head": {"path": "BossEnemies/ZeusBossHead", "max_time": 60.0, "hp": 50, "score": 10000},
 }
 const HAZARD_GROUPS := ["Enemies", "Enemies2", "Enemies3", "Enemies4", "BossEnemies", "RoamingEnemies"]
 
@@ -91,7 +102,7 @@ const FADE_TIME := 0.5
 const WARNING_TIME := 1.0
 const CLEAR_BONUS := 500
 # A harmless target-practice round follows every wave divisible by this.
-const BONUS_EVERY := 4
+const BONUS_EVERY := 2
 const BONUS_HIT_POINTS := 200
 const BONUS_PERFECT_POINTS := 10000
 const CONTROLS_TEXT := "W: Fly    S: Down    A / D: Move    SPACE: Shoot    P: Pause"
@@ -216,14 +227,22 @@ func _endless_wave(number: int) -> Dictionary:
 			"gap": [1.5, 2.5],
 		})
 	else:
-		var squads := []
-		for i in range(mini(5 + extra / 3, 8)):
-			squads.append([
-				[["spear", "stab", "horse"].pick_random(), "angry", "angry"],
-				["sad", "sad", "sad", "sad"], ["happy", "happy", "happy", "happy"], ["flex", "flex"],
-			][i % 4])
+		var heads := ["spear", "stab", "horse"]
+		var bodies := ["happy", "sad", "angry"]
+		var shape := {
+			"shape": ["v", "double_snake", "armada"].pick_random(),
+			"head": heads.pick_random(), "body": bodies.pick_random(),
+			"v_head": heads.pick_random(), "v_body": bodies.pick_random(),
+		}
+		shape["count"] = 7 if shape["shape"] == "v" else 5
+		var squads := [["flex", "flex"], ["angry", "angry", "angry", "angry"], shape]
+		if extra >= 4:
+			squads.push_front([heads.pick_random(), "angry", "angry"])
+		if extra >= 7:
+			squads.append({"shape": "snake", "head": "horse", "body": "angry", "count": 6})
 		wave.merge({
 			"squads": squads,
+			"shields": extra % 2 == 0,
 			"divers": mini(3 + extra / 6, 4),
 			"dive_speed": mini(710 + extra * 10, 850),
 			"gap": [maxf(1.1 - extra * 0.03, 0.8), maxf(1.8 - extra * 0.05, 1.3)],
@@ -283,6 +302,9 @@ func _hazard_on(key: String) -> void:
 	_stop_fade(key)
 	_active_hazards.append(key)
 	enemy.process_mode = Node.PROCESS_MODE_INHERIT
+	if HAZARDS[key].has("hp"):
+		enemy.max_hp = HAZARDS[key]["hp"]
+		enemy.kill_score = HAZARDS[key]["score"]
 	if enemy.has_method("activate"):
 		enemy.activate()
 

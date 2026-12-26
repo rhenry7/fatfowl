@@ -10,7 +10,13 @@ const BOB_HEIGHT := 25.0
 const OFFSCREEN_RIGHT_X := 1600.0
 # Kills this close to the bird are worth double.
 const CLOSE_RANGE := 550.0
-const HURT_TINT := Color(0.72, 0.6, 1.0)
+const EnemyHealth := preload("res://enemy_health.gd")
+# Clouds with at least this many hit points show a life bar.
+const LIFE_BAR_MIN_HP := 3
+const LIFE_BAR_GAP := 130.0
+# How a snake formation slithers in place.
+const SNAKE_WAVELENGTH := 280.0
+const SNAKE_SPEED := 2.5
 
 @export_enum("angry", "happy", "sad", "horse", "stab", "spear", "flex") var enemy_type := "angry"
 @export var min_speed := 10.0
@@ -25,7 +31,6 @@ const HURT_TINT := Color(0.72, 0.6, 1.0)
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
 
 var speed := 0.0
-var _hit_count: int = 0
 
 var state := State.FLY_BY
 var role := "bee"
@@ -34,6 +39,17 @@ var dives_left := 0
 var is_escort := false
 # The leader this cloud is escorting, if any.
 var leader: Node
+# Clouds that arrived together in a V or snake share an id. 0 means none.
+var squad_id := 0
+# Snake formations: place in line (0 is the head, -1 is not a snake) and how far it sways.
+var snake_index := -1
+var snake_sway := 0.0
+# Shielded clouds can only be hurt while winding up or diving.
+var shielded := false
+# Set when the cloud died by blowing up with its leader.
+var blown_up := false
+var _health: Node2D
+var _wind_up_center := Vector2.ZERO
 var _path: Curve2D
 var _path_distance := 0.0
 var _path_speed := 0.0
@@ -43,6 +59,9 @@ var _dive_multiplier := 1
 
 func _ready() -> void:
 	add_to_group("hazard")
+	_health = EnemyHealth.new()
+	add_child(_health)
+	_health.setup(animated_sprite, $CollisionShape2D, hits_required, false, LIFE_BAR_GAP)
 	body_entered.connect(_on_body_entered)
 	cache_sprite_y_bounds()
 	_apply_spawn_settings()
@@ -57,7 +76,8 @@ func configure(config: Dictionary) -> void:
 	despawn_x = float(config.get("despawn_x", despawn_x))
 	hits_required = int(config.get("hits_required", hits_required))
 	kill_score = int(config.get("kill_score", kill_score))
-	_hit_count = 0
+	_health.refill(hits_required)
+	_health.visible = hits_required >= LIFE_BAR_MIN_HP
 	_apply_spawn_settings()
 
 func _apply_spawn_settings() -> void:
@@ -78,17 +98,31 @@ func _apply_spawn_settings() -> void:
 		if child is CollisionShape2D:
 			child.set_deferred("disabled", false)
 
+# The shield bubble.
+func _draw() -> void:
+	if not is_shield_up():
+		return
+	var radii: Vector2 = $CollisionShape2D.shape.size * 0.62
+	draw_set_transform(_center_offset, 0.0, Vector2(1.0, maxf(radii.y / radii.x, 0.6)))
+	draw_circle(Vector2.ZERO, radii.x, Color(1, 1, 1, 0.22))
+	draw_arc(Vector2.ZERO, radii.x, 0.0, TAU, 48, Color(1, 1, 1, 0.8), 8.0)
+
 func _process(delta: float) -> void:
+	if shielded:
+		queue_redraw()
 	match state:
 		State.FLY_BY:
 			position.x -= speed * delta
 			if position.x < despawn_x:
 				queue_free()
 		State.HOLD:
-			var bob := Vector2(0, sin(Time.get_ticks_msec() / 600.0) * BOB_HEIGHT)
-			set_center(center().lerp(slot + bob, minf(8.0 * delta, 1.0)))
+			var seconds := Time.get_ticks_msec() / 1000.0
+			var bob := sin(seconds * 1.7) * BOB_HEIGHT
+			if snake_index >= 0:
+				bob = sin(slot.x / SNAKE_WAVELENGTH + seconds * SNAKE_SPEED) * snake_sway
+			set_center(center().lerp(slot + Vector2(0, bob), minf(8.0 * delta, 1.0)))
 		State.WIND_UP:
-			set_center(slot + Vector2(randf_range(-10, 10), randf_range(-10, 10)))
+			set_center(_wind_up_center + Vector2(randf_range(-10, 10), randf_range(-10, 10)))
 		State.ENTER, State.DIVE:
 			_follow_path(delta)
 
@@ -100,13 +134,14 @@ func center() -> Vector2:
 func set_center(point: Vector2) -> void:
 	position = point - _center_offset
 
-func enter_formation(points: Array[Vector2], move_speed: float) -> void:
-	slot = points.back()
+func enter_formation(points: Array[Vector2], home: Vector2, move_speed: float) -> void:
+	slot = home
 	state = State.ENTER
 	_start_path(points, move_speed)
 
 func wind_up(as_escort: bool) -> void:
 	state = State.WIND_UP
+	_wind_up_center = center()
 	is_escort = as_escort
 
 # The path is fixed from here on, so the player can bait a dive and dodge it.
@@ -151,19 +186,24 @@ func _on_body_entered(body: Node2D) -> void:
 	_disable_and_remove()
 
 func on_hit() -> int:
-	_hit_count += 1
-	if _hit_count < hits_required:
-		modulate = HURT_TINT
+	if is_shield_up() or is_queued_for_deletion():
+		return 0
+	if not _health.take_hit():
 		return 0
 	return _die()
 
+func is_shield_up() -> bool:
+	return shielded and state not in [State.WIND_UP, State.DIVE]
+
 # Used when an escort is caught in its leader's explosion.
 func blow_up() -> void:
+	if is_queued_for_deletion():
+		return
+	blown_up = true
 	var bird = get_tree().current_scene.get_node("Pausable/Bird")
 	bird.add_coin(_die())
 
 func _die() -> int:
-	_hit_count = 0
 	var points := kill_score * (_dive_multiplier if state == State.DIVE else 1)
 	var kill_pos := global_position
 	var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")

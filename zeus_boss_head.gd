@@ -7,6 +7,25 @@ const EYEBEAM_SCENE := preload("res://eyebeam.tscn")
 
 @onready var sprite = $AnimatedSprite2D
 
+const EnemyHealth := preload("res://enemy_health.gd")
+# wave_manager.gd sets these before activating it.
+var max_hp := 50
+var kill_score := 10000
+var _health: Node2D
+
+func on_hit() -> int:
+	if not visible:
+		return 0
+	if _health.take_hit():
+		var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")
+		if bird:
+			bird.add_kill()
+		ScorePopup.spawn($CollisionShape2D.global_position, kill_score)
+		Effects.punch(40.0)
+		deactivate()
+		return kill_score
+	return 0
+
 func deactivate():
 	visible = false
 	set_physics_process(false)
@@ -15,9 +34,10 @@ func deactivate():
 	collision_mask = 0
 	for child in get_children():
 		if child is CollisionShape2D:
-			child.disabled = true
+			child.set_deferred("disabled", true)
 
 func activate():
+	_health.refill(max_hp)
 	visible = true
 	set_physics_process(true)
 	set_process(true)
@@ -25,12 +45,14 @@ func activate():
 	collision_mask = 1   # Or whatever your original mask was
 	for child in get_children():
 		if child is CollisionShape2D:
-			child.disabled = false
+			child.set_deferred("disabled", false)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	visible = false
-	#sprite.play("default")
+	_health = EnemyHealth.new()
+	add_child(_health)
+	_health.setup(sprite, $CollisionShape2D, max_hp, true)
 	body_entered.connect(_on_body_entered)
 	_run_attack_loop()
 	

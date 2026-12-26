@@ -7,6 +7,15 @@ extends Node2D
 #   butterfly  weaves through in wide S-curves
 #   leader     dives straight through, bringing up to two butterflies along as escorts.
 #              Shoot the leader mid-dive and its escorts blow up with it.
+# Bees line up in front and shield the butterflies, which shield the leaders.
+# A flex cloud splits into two small ones when it is shot.
+#
+# A squad is either a list of cloud types, which join the grid, or a shape:
+#   {"shape": "v", "head": "stab", "body": "angry", "count": 7}
+#   {"shape": "snake", ...}          one snake, slithering in from the right
+#   {"shape": "double_snake", ...}   two snakes, "count" clouds in each
+#   {"shape": "armada", ...}         a double snake with a V between them
+#                                    ("v_head" and "v_body" set the clouds in the V)
 
 const NORMAL_CLOUD_SCENE = preload("res://cloud_enemies.tscn")
 const ADVANCED_CLOUD_SCENE = preload("res://advanced_clouds.tscn")
@@ -16,10 +25,10 @@ const CLOUD_TYPES := {
 	"happy": {"role": "bee", "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 0.9, "hits_required": 1, "kill_score": 100},
 	"sad": {"role": "bee", "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.0, "hits_required": 1, "kill_score": 100},
 	"angry": {"role": "butterfly", "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.2, "hits_required": 1, "kill_score": 100},
-	"flex": {"role": "butterfly", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.0, "hits_required": 1, "kill_score": 300},
-	"spear": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.1, "hits_required": 2, "kill_score": 300},
-	"stab": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 2.0, "speed_scale": 1.0, "hits_required": 2, "kill_score": 300},
-	"horse": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 1.5, "speed_scale": 0.7, "hits_required": 3, "kill_score": 300},
+	"flex": {"role": "butterfly", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.0, "hits_required": 2, "kill_score": 300},
+	"spear": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.1, "hits_required": 3, "kill_score": 300},
+	"stab": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 2.0, "speed_scale": 1.0, "hits_required": 3, "kill_score": 300},
+	"horse": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 1.5, "speed_scale": 0.7, "hits_required": 5, "kill_score": 600},
 }
 
 # Just past the right edge of the screen.
@@ -29,11 +38,24 @@ const CLOUD_TYPES := {
 @export var despawn_x := -1500.0
 @export var advanced_despawn_x := -2100.0
 
-const SMALL_SLOT_X := [200.0, 500.0]
+const BEE_SLOT_X := [200.0, 500.0]
+const BUTTERFLY_SLOT_X := [500.0, 200.0]
 const SMALL_SLOT_Y := [0.0, -280.0, 280.0, -560.0, 560.0]
 const LARGE_SLOT_X := [880.0]
 const LARGE_SLOT_Y := [0.0, -480.0, 480.0]
 const SCREEN_CENTER_Y := -129.0
+
+# Shapes. The head points at the bird, on the left.
+const HEAD_X := 100.0
+const HEAD_GAP := 330.0
+const V_STEP_X := 180.0
+const V_ENTRY_SPEED := 900.0
+const SNAKE_STEP_X := 170.0
+const SNAKE_ENTRY_SPEED := 750.0
+const SNAKE_DIVE_CHANCE := 0.45
+# A shape waits until no more clouds than this are left before it arrives.
+const CLEAR_COUNT := 3
+const SPLIT_SPEED := 600.0
 const DIVE_Y_MIN := -780.0
 const DIVE_Y_MAX := 500.0
 const EXIT_X := -1700.0
@@ -52,8 +74,10 @@ const LEADER_CHANCE := 0.4
 const BREATHER_TIME := 2.0
 # When this few clouds are left they get desperate: faster, with almost no pause.
 const DESPERATE_COUNT := 3
-const DESPERATE_SPEED := 1.2
 const DESPERATE_GAP := 0.7
+# As a group of clouds thins out, dives speed up and the pauses shrink, up to these.
+const THINNED_SPEED := 1.2
+const THINNED_GAP := 0.55
 
 const BONUS_RIBBON_SIZE := 5
 const BONUS_SPEED := 800.0
@@ -66,6 +90,10 @@ const BONUS_RIBBONS := [
 
 var _slots := {}
 var _squads_done := false
+# True while a shape is waiting off screen for the last few clouds to go.
+var _shape_waiting := false
+var _most_alive := 0
+var _next_squad_id := 1
 var _dive_cooldown := 0.0
 
 # Goes up whenever a wave starts or is stopped, so an old wave knows to quit.
@@ -103,6 +131,8 @@ func stop() -> void:
 func _run_formation(wave: Dictionary, generation: int) -> void:
 	_slots.clear()
 	_squads_done = false
+	_shape_waiting = false
+	_most_alive = 0
 	_dive_cooldown = 1.0
 	_bring_in_squads(wave, generation)
 
@@ -113,16 +143,37 @@ func _run_formation(wave: Dictionary, generation: int) -> void:
 		var alive := _active_enemy_count()
 		if _squads_done and alive == 0:
 			return
-		var desperate := _squads_done and alive <= DESPERATE_COUNT
+		_most_alive = maxi(_most_alive, alive)
+		var thinned := 1.0 - float(alive) / maxi(_most_alive, 1)
+		var desperate := (_squads_done or _shape_waiting) and alive <= DESPERATE_COUNT
 		var max_divers: int = wave["divers"] + (1 if desperate else 0)
 		if _dive_cooldown > 0.0 or _diving_groups() >= max_divers:
 			continue
-		if _launch_dive(wave["dive_speed"] * (DESPERATE_SPEED if desperate else 1.0), generation):
-			_dive_cooldown = DESPERATE_GAP if desperate else randf_range(wave["gap"][0], wave["gap"][1])
+		if _launch_dive(wave["dive_speed"] * lerpf(1.0, THINNED_SPEED, thinned), generation):
+			_dive_cooldown = randf_range(wave["gap"][0], wave["gap"][1]) * lerpf(1.0, THINNED_GAP, thinned)
+			if desperate:
+				_dive_cooldown = DESPERATE_GAP
 
 func _bring_in_squads(wave: Dictionary, generation: int) -> void:
 	var from_top := randf() < 0.5
+	var shields: bool = wave.get("shields", false)
+	var after_shape := false
 	for squad in wave["squads"]:
+		var is_shape := squad is Dictionary
+		if is_shape or after_shape:
+			_shape_waiting = true
+			while _active_enemy_count() > CLEAR_COUNT:
+				await _wait(0.1)
+				if generation != _generation:
+					return
+			_shape_waiting = false
+			_most_alive = 0
+		after_shape = is_shape
+		if is_shape:
+			await _bring_in_shape(squad, shields, generation)
+			if generation != _generation:
+				return
+			continue
 		for type in squad:
 			var slot_position = _free_slot(type)
 			while slot_position == null:
@@ -130,7 +181,7 @@ func _bring_in_squads(wave: Dictionary, generation: int) -> void:
 				if generation != _generation:
 					return
 				slot_position = _free_slot(type)
-			_spawn_in_formation(type, slot_position, from_top)
+			_spawn_in_formation(type, slot_position, from_top, shields)
 			await _wait(ENTRY_SPACING)
 			if generation != _generation:
 				return
@@ -140,7 +191,7 @@ func _bring_in_squads(wave: Dictionary, generation: int) -> void:
 			return
 	_squads_done = true
 
-func _spawn_in_formation(type: String, slot_position: Vector2, from_top: bool) -> void:
+func _create_cloud(type: String, shields: bool) -> Node:
 	var config: Dictionary = CLOUD_TYPES[type].duplicate()
 	config["enemy_type"] = type
 	var cloud: Node = config["scene"].instantiate()
@@ -148,7 +199,12 @@ func _spawn_in_formation(type: String, slot_position: Vector2, from_top: bool) -
 	cloud.configure(config)
 	cloud.role = config["role"]
 	cloud.dives_left = DIVES_PER_CLOUD
+	cloud.shielded = shields and config["role"] == "leader"
 	cloud.defeated.connect(_on_cloud_defeated)
+	return cloud
+
+func _spawn_in_formation(type: String, slot_position: Vector2, from_top: bool, shields: bool) -> void:
+	var cloud := _create_cloud(type, shields)
 	_slots[slot_position] = cloud
 
 	# Everyone in a squad follows the same loop, one behind the other.
@@ -157,11 +213,81 @@ func _spawn_in_formation(type: String, slot_position: Vector2, from_top: bool) -
 		for i in points.size():
 			points[i].y = 2.0 * SCREEN_CENTER_Y - points[i].y
 	points.append(slot_position)
-	cloud.enter_formation(points, ENTRY_SPEED)
+	cloud.enter_formation(points, slot_position, ENTRY_SPEED)
+
+# --- Shapes ---
+
+func _bring_in_shape(squad: Dictionary, shields: bool, generation: int) -> void:
+	match squad["shape"]:
+		"v":
+			_spawn_v(squad["head"], squad["body"], squad["count"], 215.0, shields)
+		"snake":
+			await _spawn_snakes(squad, [SCREEN_CENTER_Y], 170.0, shields, generation)
+		"double_snake":
+			await _spawn_snakes(squad, [-500.0, 240.0], 110.0, shields, generation)
+		"armada":
+			_spawn_v(squad["v_head"], squad["v_body"], 5, 165.0, shields)
+			await _spawn_snakes(squad, [-650.0, 330.0], 50.0, shields, generation)
+	# Let the shape finish arriving so the player gets to see it.
+	await _wait(1.5)
+
+# The head sits at the point of the V, nearest the bird, with the arms trailing behind it.
+func _spawn_v(head: String, body: String, count: int, step_y: float, shields: bool) -> void:
+	var squad_id := _new_squad_id()
+	var tip := Vector2(HEAD_X, SCREEN_CENTER_Y)
+	for i in count:
+		var offset := Vector2.ZERO
+		if i > 0:
+			var row := (i + 1) / 2
+			offset = Vector2(HEAD_GAP + V_STEP_X * (row - 1), step_y * row * (-1 if i % 2 == 1 else 1))
+		var cloud := _create_cloud(head if i == 0 else body, shields)
+		cloud.squad_id = squad_id
+		if i == 0:
+			cloud.role = "leader"
+		# The whole V flies in together, overshoots, then settles back.
+		var points: Array[Vector2] = [Vector2(1700, SCREEN_CENTER_Y), Vector2(900, SCREEN_CENTER_Y - 160),
+			Vector2(-250, SCREEN_CENTER_Y + 80), tip]
+		for p in points.size():
+			points[p] += offset
+		cloud.enter_formation(points, points.back(), V_ENTRY_SPEED)
+
+# Clouds follow the head along one winding line, then keep slithering in place.
+func _spawn_snakes(squad: Dictionary, lanes: Array, sway: float, shields: bool, generation: int) -> void:
+	var squad_ids := lanes.map(func(_lane): return _new_squad_id())
+	for i in int(squad["count"]):
+		var rest_x := HEAD_X if i == 0 else HEAD_X + HEAD_GAP + SNAKE_STEP_X * (i - 1)
+		for lane in lanes.size():
+			var lane_y: float = lanes[lane]
+			var cloud := _create_cloud(squad["head"] if i == 0 else squad["body"], shields)
+			cloud.squad_id = squad_ids[lane]
+			cloud.snake_index = i
+			cloud.snake_sway = sway
+			if i == 0:
+				cloud.role = "leader"
+			# Swoop in from the top or bottom corner, then wind along the lane.
+			var corner_y := -1350.0 if lane_y <= SCREEN_CENTER_Y else 1100.0
+			var points: Array[Vector2] = [Vector2(1750, corner_y)]
+			var x := 1500.0
+			while x > rest_x:
+				points.append(Vector2(x, lane_y + sin(x / cloud.SNAKE_WAVELENGTH) * sway))
+				x -= 100.0
+			points.append(Vector2(rest_x, lane_y + sin(rest_x / cloud.SNAKE_WAVELENGTH) * sway))
+			cloud.enter_formation(points, Vector2(rest_x, lane_y), SNAKE_ENTRY_SPEED)
+		var gap_ahead := HEAD_GAP if i == 0 else SNAKE_STEP_X
+		await _wait(gap_ahead / SNAKE_ENTRY_SPEED)
+		if generation != _generation:
+			return
+
+func _new_squad_id() -> int:
+	_next_squad_id += 1
+	return _next_squad_id
 
 func _free_slot(type: String) -> Variant:
 	var large: bool = CLOUD_TYPES[type]["scene"] == ADVANCED_CLOUD_SCENE
-	for x in LARGE_SLOT_X if large else SMALL_SLOT_X:
+	var columns := LARGE_SLOT_X
+	if not large:
+		columns = BEE_SLOT_X if CLOUD_TYPES[type]["role"] == "bee" else BUTTERFLY_SLOT_X
+	for x in columns:
 		for y in LARGE_SLOT_Y if large else SMALL_SLOT_Y:
 			var point := Vector2(x, SCREEN_CENTER_Y + y)
 			if not is_instance_valid(_slots.get(point)):
@@ -183,10 +309,14 @@ func _launch_dive(dive_speed: float, generation: int) -> bool:
 		return false
 	var leaders := ready_clouds.filter(func(cloud): return cloud.role == "leader")
 	var others := ready_clouds.filter(func(cloud): return cloud.role != "leader")
-	var group := []
+	var group := _snake_ready_to_dive(ready_clouds)
+	if not group.is_empty() and randf() < SNAKE_DIVE_CHANCE:
+		_dive_group(group, dive_speed, generation)
+		return true
 	if not leaders.is_empty() and (others.is_empty() or randf() < LEADER_CHANCE):
 		var leader = leaders.pick_random()
-		var escorts := others.filter(func(cloud): return cloud.role == "butterfly")
+		var escorts := others.filter(func(cloud):
+			return cloud.role == "butterfly" if leader.squad_id == 0 else cloud.squad_id == leader.squad_id)
 		escorts.sort_custom(func(a, b): return absf(a.slot.y - leader.slot.y) < absf(b.slot.y - leader.slot.y))
 		group = [leader] + escorts.slice(0, 2)
 	else:
@@ -194,7 +324,27 @@ func _launch_dive(dive_speed: float, generation: int) -> bool:
 	_dive_group(group, dive_speed, generation)
 	return true
 
+# A snake with at least three clouds in place, head first. Only one snake dives at a time.
+func _snake_ready_to_dive(ready_clouds: Array) -> Array:
+	var snakes := {}
+	for cloud in get_children():
+		if cloud.snake_index >= 0 and cloud.is_escort and cloud.state in [cloud.State.WIND_UP, cloud.State.DIVE]:
+			return []
+	for cloud in ready_clouds:
+		if cloud.snake_index >= 0:
+			snakes.get_or_add(cloud.squad_id, []).append(cloud)
+	var choices := snakes.values().filter(func(members): return members.size() >= 3)
+	if choices.is_empty():
+		return []
+	var snake: Array = choices.pick_random()
+	snake.sort_custom(func(a, b): return a.snake_index < b.snake_index)
+	return snake
+
 func _dive_group(group: Array, dive_speed: float, generation: int) -> void:
+	# Read these first: the leader may be shot while it winds up.
+	var snake_dive: bool = group.size() > 1 and group[0].snake_index >= 0 and group[1].snake_index >= 0 \
+		and (group.size() > 3 or group[0].role != "leader")
+	var front: Vector2 = group[0].slot
 	for i in group.size():
 		group[i].wind_up(i > 0)
 	await _wait(WIND_UP_TIME)
@@ -205,15 +355,24 @@ func _dive_group(group: Array, dive_speed: float, generation: int) -> void:
 	var bird := get_parent().get_node("Bird")
 	var target: Vector2 = bird.get_node("CollisionShape2D").global_position + bird.velocity * AIM_LEAD
 	# x2 points for a diving cloud, x4 for a leader with one escort, x8 with two.
-	var multiplier := int(pow(2, group.size()))
+	var multiplier := int(pow(2, mini(group.size(), 3)))
+	var leader: Node = group[0] if is_instance_valid(group[0]) else null
 	for i in group.size():
 		var cloud = group[i]
 		if not is_instance_valid(cloud) or cloud.is_queued_for_deletion():
 			continue
+		if snake_dive:
+			# Everyone follows the head's winding path, still one behind the other.
+			var trail := _dive_points("butterfly", front, target, true)
+			if i > 0:
+				cloud.leader = leader
+				trail.push_front(cloud.slot)
+			cloud.dive(trail, dive_speed, multiplier if i == 0 else 2)
+			continue
 		var role: String = "leader" if i > 0 else cloud.role
 		var points := _dive_points(role, cloud.slot, target, cloud.dives_left <= 1)
 		if i > 0:
-			cloud.leader = group[0]
+			cloud.leader = leader
 			# Escorts fly above and below the leader, slightly behind, in a V.
 			for p in range(1, points.size()):
 				points[p] += Vector2(160, -280 if i == 1 else 280)
@@ -242,7 +401,18 @@ func _dive_points(role: String, from: Vector2, target: Vector2, last_dive: bool)
 				Vector2(x, y), Vector2(EXIT_X, y - side * 200)]
 	return [from, Vector2(from.x - run * 0.4, lerpf(from.y, y, 0.7)), Vector2(x, y), Vector2(EXIT_X, y)]
 
+# Two small clouds pop out of a big one and join the fight for a single dive each.
+func _split(cloud: Node) -> void:
+	for side in [-1.0, 1.0]:
+		var small := _create_cloud("happy", false)
+		small.dives_left = 1
+		var home := Vector2(clampf(cloud.center().x + 150.0, 100.0, 900.0),
+			clampf(cloud.center().y + side * 260.0, DIVE_Y_MIN, DIVE_Y_MAX))
+		small.enter_formation([cloud.center(), home] as Array[Vector2], home, SPLIT_SPEED)
+
 func _on_cloud_defeated(cloud: Node) -> void:
+	if cloud.enemy_type == "flex" and not cloud.blown_up:
+		_split.call_deferred(cloud)
 	if cloud.role == "leader" and cloud.state == cloud.State.DIVE:
 		_dive_cooldown = maxf(_dive_cooldown, BREATHER_TIME)
 		Effects.punch()

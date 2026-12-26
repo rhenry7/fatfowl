@@ -13,7 +13,12 @@ extends CloudBase
 var speed: float = 0.0
 var _active: bool = false
 var _respawning: bool = false
-var _hit_count: int = 0
+
+const EnemyHealth := preload("res://enemy_health.gd")
+# wave_manager.gd sets these for each enemy before activating it.
+var max_hp := 10
+var kill_score := 2000
+var _health: Node2D
 var _anim_index: int = 0
 
 func _ready() -> void:
@@ -21,6 +26,9 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	animated_sprite.play("default")
 	cache_sprite_y_bounds()
+	_health = EnemyHealth.new()
+	add_child(_health)
+	_health.setup(animated_sprite, $CollisionShape2D, max_hp, true)
 	visible = false
 	monitoring = false
 	monitorable = false
@@ -33,7 +41,7 @@ func activate() -> void:
 
 	_respawning = false
 	_active = true
-	_hit_count = 0
+	_health.refill(max_hp)
 	visible = true
 	monitoring = true
 	monitorable = true
@@ -54,16 +62,17 @@ func _process(delta: float) -> void:
 		_begin_respawn()
 
 func on_hit() -> int:
-	_hit_count += 1
-	if _hit_count >= 5:
-		_hit_count = 0
+	if not _active:
+		return 0
+	if _health.take_hit():
 		var kill_pos := global_position
 		var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")
 		if bird and bird.has_method("add_kill"):
 			bird.add_kill()
-		ScorePopup.spawn(kill_pos, 1000)
+		ScorePopup.spawn(kill_pos, kill_score)
+		Effects.punch(30.0)
 		_begin_respawn()
-		return 1000
+		return kill_score
 	return 0
 
 func _on_body_entered(body: Node2D) -> void:
@@ -98,7 +107,6 @@ func _begin_respawn() -> void:
 func deactivate() -> void:
 	_active = false
 	_respawning = false
-	_hit_count = 0
 	visible = false
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)

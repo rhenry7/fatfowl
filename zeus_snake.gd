@@ -7,18 +7,23 @@ const FIREBALL_SCENE := preload("res://snake_fireball.tscn")
 
 @onready var sprite = $AnimatedSprite2D
 
-var hit_count := 0
+const EnemyHealth := preload("res://enemy_health.gd")
+# wave_manager.gd sets these before activating it.
+var max_hp := 40
+var kill_score := 5000
+var _health: Node2D
 
 func on_hit() -> int:
-	hit_count += 1
-	if hit_count >= 5:
-		hit_count = 0
+	if not visible:
+		return 0
+	if _health.take_hit():
 		var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")
 		if bird and bird.has_method("add_kill"):
 			bird.add_kill()
-		ScorePopup.spawn(global_position, 1000)
+		ScorePopup.spawn(global_position, kill_score)
+		Effects.punch(40.0)
 		deactivate()
-		return 1000
+		return kill_score
 	return 0
 
 func deactivate():
@@ -32,7 +37,7 @@ func deactivate():
 			child.set_deferred("disabled", true)
 
 func activate():
-	hit_count = 0
+	_health.refill(max_hp)
 	visible = true
 	set_physics_process(true)
 	set_process(true)
@@ -45,6 +50,9 @@ func activate():
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	visible = false
+	_health = EnemyHealth.new()
+	add_child(_health)
+	_health.setup(sprite, $CollisionShape2D, max_hp, true)
 	sprite.play("default")
 	body_entered.connect(_on_body_entered)
 	_run_attack_loop()
