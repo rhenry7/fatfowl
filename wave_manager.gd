@@ -3,11 +3,21 @@ extends Node
 #
 # To retune the game, edit WAVES below:
 #   title       small text under "Wave N Start!"
+#
+# Formation waves (clouds line up on the right and dive at the bird):
+#   squads      groups that fly in one after another; each entry is one cloud
+#   divers      how many clouds (or convoys) may dive at the same time
+#   dive_speed  dive speed in pixels per second
+#   gap         [shortest, longest] pause between dives in seconds
+#
+# Simple waves (clouds just fly across):
 #   clouds      cloud types that can appear (see CLOUD_TYPES in cloud_spawner.gd)
 #   count       how many clouds the wave sends in total
 #   max_active  how many clouds can be alive at the same time
 #   speed       [slowest, fastest] cloud speed in pixels per second
 #   gap         [shortest, longest] pause between clouds in seconds
+#
+# Any wave:
 #   lanes       optional background hazards. Each lane runs ONE hazard at a time and
 #               rotates through its list; two lanes means two hazards at once.
 #   targets     optional big enemies. The wave lasts until they are beaten or gone.
@@ -25,35 +35,35 @@ const WAVES: Array[Dictionary] = [
 		"count": 2, "max_active": 1, "speed": [220, 260], "gap": [1.0, 1.5]},
 	{"title": "", "clouds": ["happy", "sad"],
 		"count": 4, "max_active": 2, "speed": [230, 290], "gap": [2.0, 3.0]},
-	{"title": "Angry clouds!", "clouds": ["happy", "sad", "angry"],
-		"count": 6, "max_active": 3, "speed": [250, 330], "gap": [1.8, 2.8]},
-	{"title": "Stronger clouds!", "clouds": ["sad", "angry", "flex"],
-		"count": 7, "max_active": 3, "speed": [260, 350], "gap": [1.8, 2.8]},
-	{"title": "Armed clouds!", "clouds": ["angry", "flex", "spear", "stab"],
-		"count": 8, "max_active": 3, "speed": [270, 370], "gap": [1.6, 2.6]},
-	{"title": "Beware the fist of Zeus!", "clouds": ["happy", "sad", "angry"],
-		"count": 8, "max_active": 3, "speed": [260, 350], "gap": [2.0, 3.0],
+	{"title": "Cloud formation!", "divers": 2, "dive_speed": 520, "gap": [1.4, 2.2],
+		"squads": [["happy", "happy", "happy", "happy"], ["sad", "sad", "sad", "sad"], ["angry", "angry", "angry", "angry"]]},
+	{"title": "Angry clouds!", "divers": 2, "dive_speed": 570, "gap": [1.2, 2.0],
+		"squads": [["angry", "angry", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["flex", "flex"], ["angry", "angry", "angry", "angry"]]},
+	{"title": "Armed convoys!", "divers": 2, "dive_speed": 610, "gap": [1.1, 1.8],
+		"squads": [["spear", "angry", "angry"], ["happy", "happy", "happy", "happy"], ["stab", "angry", "angry"], ["sad", "sad", "sad", "sad"]]},
+	{"title": "Beware the fist of Zeus!", "divers": 2, "dive_speed": 630, "gap": [1.2, 1.9],
+		"squads": [["horse", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["flex", "flex"], ["happy", "happy", "happy", "happy"], ["spear", "angry", "angry"]],
 		"lanes": [["fist"]]},
-	{"title": "Zeus reaches for you!", "clouds": ["sad", "angry", "flex", "horse"],
-		"count": 9, "max_active": 3, "speed": [270, 370], "gap": [2.0, 3.0],
+	{"title": "Zeus reaches for you!", "divers": 3, "dive_speed": 660, "gap": [1.1, 1.8],
+		"squads": [["spear", "angry", "angry"], ["happy", "happy", "happy", "happy"], ["horse", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["stab", "angry", "angry"]],
 		"lanes": [["grabber", "fist"]]},
-	{"title": "Lightning strikes!", "clouds": ["happy", "angry", "spear"],
-		"count": 9, "max_active": 3, "speed": [270, 370], "gap": [2.0, 3.0],
+	{"title": "Lightning strikes!", "divers": 3, "dive_speed": 670, "gap": [1.1, 1.8],
+		"squads": [["stab", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["flex", "flex"], ["angry", "angry", "angry", "angry"], ["spear", "happy", "happy"]],
 		"lanes": [["bolt"]]},
-	{"title": "The Cyclops!", "clouds": ["happy", "sad", "angry"],
-		"count": 6, "max_active": 2, "speed": [270, 370], "gap": [2.5, 3.5],
+	{"title": "The Cyclops!", "divers": 2, "dive_speed": 670, "gap": [1.3, 2.0],
+		"squads": [["angry", "angry", "angry", "angry"], ["spear", "angry", "angry"], ["happy", "happy", "happy", "happy"]],
 		"targets": ["cyclops"]},
-	{"title": "The Harpy!", "clouds": ["angry", "flex", "stab"],
-		"count": 8, "max_active": 3, "speed": [280, 390], "gap": [2.0, 3.0],
+	{"title": "The Harpy!", "divers": 3, "dive_speed": 690, "gap": [1.2, 1.9],
+		"squads": [["flex", "flex"], ["angry", "angry", "angry", "angry"], ["stab", "angry", "angry"], ["happy", "happy", "happy", "happy"]],
 		"targets": ["harpy"]},
-	{"title": "Zeus takes aim!", "clouds": ["angry", "flex", "spear", "stab"],
-		"count": 10, "max_active": 3, "speed": [290, 410], "gap": [1.8, 2.8],
+	{"title": "Zeus takes aim!", "divers": 3, "dive_speed": 710, "gap": [1.1, 1.8],
+		"squads": [["spear", "angry", "angry"], ["sad", "sad", "sad", "sad"], ["stab", "angry", "angry"], ["happy", "happy", "happy", "happy"], ["horse", "angry", "angry"]],
 		"lanes": [["finger_gun", "low_fist"], ["bolt"]]},
-	{"title": "Boss: The Serpent!", "clouds": ["happy", "sad"],
-		"count": 5, "max_active": 2, "speed": [260, 340], "gap": [4.0, 6.0],
+	{"title": "Boss: The Serpent!", "clouds": ["happy", "sad", "angry"],
+		"count": 9, "max_active": 3, "speed": [380, 520], "gap": [2.0, 3.5],
 		"targets": ["snake"]},
 	{"title": "Boss: Face of Zeus!", "clouds": ["sad", "angry"],
-		"count": 7, "max_active": 2, "speed": [270, 360], "gap": [3.0, 4.5],
+		"count": 10, "max_active": 3, "speed": [400, 540], "gap": [2.0, 3.0],
 		"targets": ["zeus_head"]},
 ]
 
@@ -80,6 +90,10 @@ const FADE_TIME := 0.5
 # New hazards fade in and cannot hurt the bird until this has passed.
 const WARNING_TIME := 1.0
 const CLEAR_BONUS := 500
+# A harmless target-practice round follows every wave divisible by this.
+const BONUS_EVERY := 4
+const BONUS_HIT_POINTS := 200
+const BONUS_PERFECT_POINTS := 10000
 const CONTROLS_TEXT := "W: Fly    S: Down    A / D: Move    SPACE: Shoot    P: Pause"
 
 var current_wave := 0
@@ -115,6 +129,8 @@ func start(first_wave: int = FIRST_WAVE) -> void:
 	while _running:
 		current_wave += 1
 		await _play_wave(_wave_config(current_wave))
+		if _running and current_wave % BONUS_EVERY == 0:
+			await _play_bonus()
 
 func stop() -> void:
 	_running = false
@@ -157,6 +173,20 @@ func _play_wave(wave: Dictionary) -> void:
 		_hazard_off(key)
 	await _reward_wave()
 
+func _play_bonus() -> void:
+	await _announce("Bonus Round!", "Hit them all!", ANNOUNCE_TIME)
+	if not _running:
+		return
+	var total: int = _spawner.BONUS_RIBBONS.size() * _spawner.BONUS_RIBBON_SIZE
+	var hits: int = await _spawner.run_bonus()
+	if not _running:
+		return
+	var perfect := hits == total
+	var bonus := BONUS_PERFECT_POINTS if perfect else hits * BONUS_HIT_POINTS
+	_bird.add_coin(bonus)
+	_world.get_node("Audio/Coin").play()
+	await _announce("Perfect!" if perfect else "%d of %d hit" % [hits, total], "+%d" % bonus, 2.5)
+
 func _reward_wave() -> void:
 	wave_cleared.emit(current_wave)
 	var bonus := CLEAR_BONUS * current_wave
@@ -176,14 +206,28 @@ func _wave_config(number: int) -> Dictionary:
 # After the scripted waves the game keeps going, getting a little harder each time.
 func _endless_wave(number: int) -> Dictionary:
 	var extra := number - WAVES.size()
-	var wave := {
-		"title": "The gods are furious!",
-		"clouds": ["happy", "sad", "angry", "flex", "spear", "stab", "horse"],
-		"count": mini(9 + extra, 20),
-		"max_active": mini(3 + extra / 3, 6),
-		"speed": [mini(290 + extra * 10, 450), mini(410 + extra * 15, 650)],
-		"gap": [maxf(1.8 - extra * 0.1, 0.8), maxf(2.8 - extra * 0.1, 1.6)],
-	}
+	var wave := {"title": "The gods are furious!"}
+	if extra % 3 == 0:
+		wave.merge({
+			"clouds": ["happy", "sad", "angry"],
+			"count": mini(10 + extra, 18),
+			"max_active": mini(3 + extra / 3, 5),
+			"speed": [mini(400 + extra * 10, 500), mini(540 + extra * 15, 700)],
+			"gap": [1.5, 2.5],
+		})
+	else:
+		var squads := []
+		for i in range(mini(5 + extra / 3, 8)):
+			squads.append([
+				[["spear", "stab", "horse"].pick_random(), "angry", "angry"],
+				["sad", "sad", "sad", "sad"], ["happy", "happy", "happy", "happy"], ["flex", "flex"],
+			][i % 4])
+		wave.merge({
+			"squads": squads,
+			"divers": mini(3 + extra / 6, 4),
+			"dive_speed": mini(710 + extra * 10, 850),
+			"gap": [maxf(1.1 - extra * 0.03, 0.8), maxf(1.8 - extra * 0.05, 1.3)],
+		})
 	var arms := ["fist", "grabber", "low_fist", "finger_gun"]
 	arms.shuffle()
 	if extra % 3 == 0:

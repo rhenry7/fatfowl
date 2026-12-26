@@ -74,8 +74,8 @@ func _on_body_entered(body: Node) -> void:
 func _apply_effect(body: Node) -> void:
 	match _current_type:
 		"fire_rate":
-			if body.has_method("add_fire_heat_max"):
-				body.add_fire_heat_max(50.0)
+			if body.has_method("add_max_shots"):
+				body.add_max_shots()
 		"life_limit":
 			if body.has_method("add_max_hearts"):
 				body.add_max_hearts()
@@ -83,5 +83,5 @@ func _apply_effect(body: Node) -> void:
 			if body.has_method("add_flap_strength"):
 				body.add_flap_strength(100.0)
 		"fire_cooldown":
-			if body.has_method("decrease_fire_cooldown"):
-				body.decrease_fire_cooldown(5.0)
+			if body.has_method("add_shot_speed"):
+				body.add_shot_speed(200.0)

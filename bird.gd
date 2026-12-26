@@ -34,18 +34,22 @@ const DASH_DURATION := 0.25
 const DASH_COOLDOWN := 2.0
 #  how fast the second tap must come in
 const DOUBLE_TAP_WINDOW := 0.3
-const FIRE_HEAT_PER_SHOT := 20.0
-var FIRE_HEAT_MAX := 100.0
-var FIRE_HEAT_RECOVERY_RATE := 10.0
-const FIRE_LOCKOUT_DURATION := 3.0
-# add boost based on Torch powerup, for each powerup, heatmax will increase
+# Galaga-style ammo: only this many shots can be in the air at once. A shot comes back
+# when it hits something or leaves the screen, so hits reload faster than misses.
+const MAX_SHOTS_LIMIT := 6
+const SHOT_SPEED_LIMIT := 2400.0
+var MAX_SHOTS := 3
+var SHOT_SPEED := 1400.0
+var _shots_in_air := 0
+# Kills in a row without a missed shot. Each one raises the pitch of the kill sound.
+var kill_streak := 0
+var _kill_sound: AudioStreamPlayer
+var _ammo_row: HBoxContainer
 var _dash_active := false
 var _dash_dir := 0
 var _dash_timer := 0.0
 var _cooldown_timer := 0.0
 var _last_tap_time := {"fly-left": -1.0, "fly-right": -1.0}
-var _fire_heat := 0.0
-var _fire_lockout_timer := 0.0
 
 func fall_damage():
 	if IS_DEAD or is_invincible:
@@ -97,6 +101,10 @@ func shoot():
 	var bullet = fireball.instantiate()
 	get_tree().current_scene.add_child(bullet)
 	bullet.global_position = $Muzzle.global_position
+	bullet.get_node("Area2D").speed = SHOT_SPEED
+	_shots_in_air += 1
+	bullet.tree_exited.connect(_on_shot_gone)
+	_update_ammo()
 	
 
 func _ready() -> void:
@@ -107,27 +115,45 @@ func _ready() -> void:
 	position.y = -100
 	$BirdHurtBox.body_entered.connect(_on_body_entered)
 	sprite.play("fly")
-	_setup_dash_bar()
+	_setup_ammo()
 	_track_distance()
 
-func _setup_dash_bar() -> void:
-	dash_bar.min_value = 0.0
-	dash_bar.max_value = FIRE_HEAT_MAX
-	dash_bar.value = 0.0
-	var fill = StyleBoxFlat.new()
-	fill.bg_color = Color("#ff3303")
-	fill.corner_radius_top_left = 6
-	fill.corner_radius_top_right = 6
-	fill.corner_radius_bottom_left = 6
-	fill.corner_radius_bottom_right = 6
-	dash_bar.add_theme_stylebox_override("fill", fill)
-	var bg = StyleBoxFlat.new()
-	bg.bg_color = Color(0.125, 0.102, 0.773, 0.2)
-	bg.corner_radius_top_left = 6
-	bg.corner_radius_top_right = 6
-	bg.corner_radius_bottom_left = 6
-	bg.corner_radius_bottom_right = 6
-	dash_bar.add_theme_stylebox_override("background", bg)
+func _setup_ammo() -> void:
+	dash_bar.visible = false
+	_ammo_row = HBoxContainer.new()
+	_ammo_row.position = Vector2(60, 115)
+	dash_bar.get_parent().add_child.call_deferred(_ammo_row)
+	var sample := fireball.instantiate()
+	var texture: Texture2D = sample.get_node("Area2D/AnimatedSprite2D").sprite_frames.get_frame_texture("fire", 0)
+	sample.free()
+	for i in MAX_SHOTS_LIMIT:
+		var icon := TextureRect.new()
+		icon.texture = texture
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(100, 100)
+		_ammo_row.add_child(icon)
+	_update_ammo()
+
+	_kill_sound = AudioStreamPlayer.new()
+	_kill_sound.stream = get_tree().current_scene.get_node("Pausable/Audio/Bloop").stream
+	add_child(_kill_sound)
+
+# Bright icons are ready to fire, faint ones are in the air.
+func _update_ammo() -> void:
+	for i in _ammo_row.get_child_count():
+		var icon: TextureRect = _ammo_row.get_child(i)
+		icon.visible = i < MAX_SHOTS
+		icon.modulate.a = 1.0 if i < MAX_SHOTS - _shots_in_air else 0.2
+
+func _on_shot_gone() -> void:
+	if not is_inside_tree():
+		return
+	_shots_in_air -= 1
+	_update_ammo()
+
+func shot_missed() -> void:
+	kill_streak = 0
 
 
 func _track_distance():
@@ -163,10 +189,13 @@ func hide_body():
 		
 func add_kill() -> void:
 	enemies_killed += 1
+	_kill_sound.pitch_scale = minf(1.0 + kill_streak * 0.08, 2.0)
+	_kill_sound.play()
+	kill_streak += 1
 
-func add_fire_heat_max(amount: float) -> void:
-	FIRE_HEAT_MAX += amount
-	dash_bar.max_value = FIRE_HEAT_MAX
+func add_max_shots() -> void:
+	MAX_SHOTS = mini(MAX_SHOTS + 1, MAX_SHOTS_LIMIT)
+	_update_ammo()
 
 func add_max_hearts() -> void:
 	MAX_HEARTS = mini(MAX_HEARTS + 1, hearts_container.get_child_count())
@@ -174,8 +203,8 @@ func add_max_hearts() -> void:
 func add_flap_strength(amount: float) -> void:
 	FLAP_STRENGTH -= amount
 
-func decrease_fire_cooldown(amount: float) -> void:
-	FIRE_HEAT_RECOVERY_RATE += amount
+func add_shot_speed(amount: float) -> void:
+	SHOT_SPEED = minf(SHOT_SPEED + amount, SHOT_SPEED_LIMIT)
 
 func take_damage():
 	print("is invincible", is_invincible)
@@ -302,7 +331,6 @@ func _physics_process(delta: float) -> void:
 		fall_damage()
 
 	_update_dash(delta)
-	dash_bar.value = _fire_heat
 	
 	if Input.is_action_just_pressed("Fire"):
 		_try_fire()
@@ -329,11 +357,6 @@ func _update_dash(delta: float) -> void:
 			_dash_active = false
 	if _cooldown_timer > 0.0:
 		_cooldown_timer -= delta
-	if _fire_lockout_timer > 0.0:
-		_fire_lockout_timer = max(_fire_lockout_timer - delta, 0.0)
-		_fire_heat = (_fire_lockout_timer / FIRE_LOCKOUT_DURATION) * FIRE_HEAT_MAX
-	elif _fire_heat > 0.0:
-		_fire_heat = max(_fire_heat - FIRE_HEAT_RECOVERY_RATE * delta, 0.0)
 
 	var now := Time.get_ticks_msec() / 1000.0
 	for action in ["fly-right", "fly-left"]:
@@ -347,28 +370,8 @@ func _update_dash(delta: float) -> void:
 			_last_tap_time[action] = now
 
 func _try_fire() -> void:
-	if _fire_lockout_timer > 0.0:
-		_show_fire_limit_feedback()
-		return
-
-	# sprite.play("shoot")
-	sprite.animation_finished
-	shoot()
-	# sprite.play("fly")
-	_fire_heat = min(_fire_heat + FIRE_HEAT_PER_SHOT, FIRE_HEAT_MAX)
-
-	if _fire_heat >= FIRE_HEAT_MAX:
-		sprite.play("overheat")
-		_trigger_fire_lockout()
-		_show_fire_limit_feedback()
-
-func _trigger_fire_lockout() -> void:
-	_fire_heat = FIRE_HEAT_MAX
-	_fire_lockout_timer = FIRE_LOCKOUT_DURATION
-
-func _show_fire_limit_feedback() -> void:
-	print("cant fire anymore")
-	# TODO: Show the fire-limit warning sprite here once the art is ready.
+	if _shots_in_air < MAX_SHOTS:
+		shoot()
 
 func _get_horizontal_velocity() -> float:
 	if _dash_active:

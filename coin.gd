@@ -55,8 +55,8 @@ func _on_body_entered(body):
 				ScorePopup.spawn(pos, 5_000)
 				respawn()
 			elif coin_type == "Ruby":
-				body.add_fire_heat_max(80.0)
-				ScorePopup.spawn(pos, "Fire Heat")
+				body.add_max_shots()
+				ScorePopup.spawn(pos, "Extra Shot")
 				respawn()
 			else: # else will be Silver
 				body.add_flap_strength(100.0)

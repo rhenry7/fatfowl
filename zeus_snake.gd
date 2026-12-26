@@ -29,7 +29,7 @@ func deactivate():
 	collision_mask = 0
 	for child in get_children():
 		if child is CollisionShape2D:
-			child.disabled = true
+			child.set_deferred("disabled", true)
 
 func activate():
 	hit_count = 0
@@ -40,7 +40,7 @@ func activate():
 	collision_mask = 1   # Or whatever your original mask was
 	for child in get_children():
 		if child is CollisionShape2D:
-			child.disabled = false
+			child.set_deferred("disabled", false)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
