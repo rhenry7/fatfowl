@@ -39,7 +39,7 @@ const DOUBLE_TAP_WINDOW := 0.3
 const MAX_SHOTS_LIMIT := 6
 const SHOT_SPEED_LIMIT := 2400.0
 var MAX_SHOTS := 3
-var SHOT_SPEED := 1400.0
+var SHOT_SPEED := 800.0
 var _shots_in_air := 0
 # Kills in a row without a missed shot. Each one raises the pitch of the kill sound.
 var kill_streak := 0

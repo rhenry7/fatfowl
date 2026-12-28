@@ -1,2 +1,2 @@
 extends Node
-# These enemies are switched on and off by wave_manager.gd.
+# cloud_spawner.gd adds the cyclopes and harpies here.

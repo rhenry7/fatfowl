@@ -1,4 +1,4 @@
-[gd_scene load_steps=253 format=3 uid="uid://bqstytux2devd"]
+[gd_scene load_steps=251 format=3 uid="uid://bqstytux2devd"]
 
 [ext_resource type="Script" uid="uid://b2e37cil2lsl7" path="res://bird.gd" id="1_0hol4"]
 [ext_resource type="Script" uid="uid://c0e8buo2coems" path="res://main.gd" id="1_2hxjc"]
@@ -176,7 +176,6 @@
 [ext_resource type="Texture2D" uid="uid://cb3cs24csbij6" path="res://animation/snake_idle/Untitled_Artwork-4 8.png" id="124_bs3kq"]
 [ext_resource type="Texture2D" uid="uid://q2dve1jhospf" path="res://animation/snake_idle/Untitled_Artwork-5 7.png" id="125_s1om5"]
 [ext_resource type="Texture2D" uid="uid://c78wkirtlc6dc" path="res://animation/snake_idle/Untitled_Artwork-6 6.png" id="126_awqbt"]
-[ext_resource type="PackedScene" uid="uid://dy4pr42igo4hi" path="res://cyclops.tscn" id="127_cyclps"]
 [ext_resource type="Script" uid="uid://behstjykld6qh" path="res://zeus_boss_head.gd" id="127_jqeos"]
 [ext_resource type="Texture2D" uid="uid://cabtl8sb6k1m8" path="res://animation/snake_attack/Untitled_Artwork-4 10.png" id="133_iunxo"]
 [ext_resource type="FontFile" uid="uid://b1qfifjoh852g" path="res://Greek-Freak.ttf" id="136_pl55l"]
@@ -198,7 +197,6 @@
 [ext_resource type="Texture2D" uid="uid://d3vq6xktfrfqu" path="res://animation/blankScroll/GAMEOVER-6.png" id="195_82a7c"]
 [ext_resource type="Texture2D" uid="uid://box2754bm025o" path="res://animation/blankScroll/GAMEOVER-7.png" id="196_bfoml"]
 [ext_resource type="Script" uid="uid://nya7sbmesolg" path="res://zeus_hurt_box_2.gd" id="200_zhtb2"]
-[ext_resource type="PackedScene" uid="uid://bh4emeksf1rcx" path="res://harpy.tscn" id="201_harpy"]
 [ext_resource type="Script" uid="uid://pyvi3i32cv78" path="res://roaming_enemies.gd" id="203_roam"]
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_c0f20"]
@@ -1203,8 +1201,8 @@ position = Vector2(-812, 114)
 script = ExtResource("1_0hol4")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Pausable/Bird"]
-position = Vector2(-695.99994, -533)
-scale = Vector2(0.16796872, 0.16109726)
+position = Vector2(-858.408, -322.718)
+scale = Vector2(0.117074, 0.112285)
 sprite_frames = SubResource("SpriteFrames_rj586")
 animation = &"overheat"
 autoplay = "fly"
@@ -1213,12 +1211,12 @@ offset = Vector2(-3072.001, 4208.6377)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Pausable/Bird"]
 position = Vector2(-1232, 161)
 rotation = -0.74358714
-scale = Vector2(0.22, 0.211)
+scale = Vector2(0.15334, 0.147067)
 shape = SubResource("CircleShape2D_rjqkl")
 
 [node name="BirdHurtBox" type="Area2D" parent="Pausable/Bird"]
-position = Vector2(-6, 129)
-scale = Vector2(0.22, 0.211)
+position = Vector2(-377.478, 138.696)
+scale = Vector2(0.15334, 0.147067)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Pausable/Bird/BirdHurtBox"]
 position = Vector2(-5577.272, 184.83414)
@@ -1226,7 +1224,7 @@ scale = Vector2(3.12, 2.992)
 shape = SubResource("CircleShape2D_fs4d3")
 
 [node name="Muzzle" type="Marker2D" parent="Pausable/Bird"]
-position = Vector2(-1092, 131)
+position = Vector2(-1134.42, 140.09)
 
 [node name="Feather" type="Area2D" parent="Pausable"]
 script = ExtResource("27_j02gt")
@@ -1501,10 +1499,6 @@ autoplay = "default"
 
 [node name="RoamingEnemies" type="Node" parent="Pausable"]
 script = ExtResource("203_roam")
-
-[node name="Cyclops" parent="Pausable/RoamingEnemies" instance=ExtResource("127_cyclps")]
-
-[node name="Harpy" parent="Pausable/RoamingEnemies" instance=ExtResource("201_harpy")]
 
 [node name="CloudEnemies" type="Node2D" parent="Pausable"]
 script = ExtResource("95_wnn4a")

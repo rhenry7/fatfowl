@@ -1,122 +1,76 @@
 class_name CyclopsEnemy
 extends CloudBase
+# A giant (cyclops or harpy). It marches across the screen from right to left, usually with a
+# troop of clouds behind it. cloud_spawner.gd creates giants and calls march().
 
-@export var min_speed: float = 100.0
-@export var max_speed: float = 200.0
-@export var spawn_x_min: float = 1400.0
-@export var spawn_x_max: float = 1600.0
-@export var despawn_x: float = -2000.0
-@export var respawn_delay: float = 60.0
-@onready var animated_sprite: AnimatedSprite2D = $Sprite2D
-@onready var random_delay = randf_range(0.0, 0.5);
-
-var speed: float = 0.0
-var _active: bool = false
-var _respawning: bool = false
+# Sent once, when the giant is killed or has marched off the left side.
+signal gone(giant: CyclopsEnemy)
 
 const EnemyHealth := preload("res://enemy_health.gd")
-# wave_manager.gd sets these for each enemy before activating it.
-var max_hp := 10
-var kill_score := 2000
+const EXIT_X := -1700.0
+const WEAVE_RATE := 1.6
+
+@onready var animated_sprite: AnimatedSprite2D = $Sprite2D
+
+var _speed := 0.0
+var _kill_score := 0
+var _weave := 0.0
+var _lane_y := 0.0
+var _age := 0.0
+var _is_gone := false
 var _health: Node2D
-var _anim_index: int = 0
+# The drawing sits away from the node's origin, so movement steers this point instead.
+@onready var _center_offset: Vector2 = animated_sprite.position
 
 func _ready() -> void:
 	add_to_group("hazard")
 	body_entered.connect(_on_body_entered)
-	animated_sprite.play("default")
-	cache_sprite_y_bounds()
 	_health = EnemyHealth.new()
 	add_child(_health)
-	_health.setup(animated_sprite, $CollisionShape2D, max_hp, true)
-	visible = false
-	monitoring = false
-	monitorable = false
-	set_process(true)
+	_health.setup(animated_sprite, $CollisionShape2D, 1, true)
 
-func activate() -> void:
-	await get_tree().create_timer(random_delay).timeout
-	if not is_inside_tree() or process_mode == Node.PROCESS_MODE_DISABLED:
-		return
+# weave is how far it swings up and down on the way, in pixels.
+func march(from: Vector2, speed: float, weave: float, hit_points: int, kill_score: int) -> void:
+	_speed = speed
+	_weave = weave
+	_kill_score = kill_score
+	_lane_y = from.y
+	_health.refill(hit_points)
+	position = from - _center_offset
+	animated_sprite.play(Array(animated_sprite.sprite_frames.get_animation_names()).pick_random())
 
-	_respawning = false
-	_active = true
-	_health.refill(max_hp)
-	visible = true
-	monitoring = true
-	monitorable = true
-	position.x = randf_range(spawn_x_min, spawn_x_max)
-	position.y = screen_y()
-	speed = randf_range(min_speed, max_speed)
-	var anim_names := animated_sprite.sprite_frames.get_animation_names()
-	animated_sprite.play(anim_names[_anim_index % anim_names.size()])
-	_anim_index += 1
-	_set_collision_enabled(true)
+func center() -> Vector2:
+	return position + _center_offset
 
 func _process(delta: float) -> void:
-	if not _active or _respawning or get_tree().paused or _game_finished():
-		return
-
-	position.x -= speed * delta
-	if position.x < despawn_x:
-		_begin_respawn()
+	_age += delta
+	position.x -= _speed * delta
+	position.y = _lane_y + sin(_age * WEAVE_RATE) * _weave - _center_offset.y
+	if center().x < EXIT_X:
+		_leave()
 
 func on_hit() -> int:
-	if not _active:
+	if _is_gone or not _health.take_hit():
 		return 0
-	if _health.take_hit():
-		var kill_pos := global_position
-		var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")
-		if bird and bird.has_method("add_kill"):
-			bird.add_kill()
-		ScorePopup.spawn(kill_pos, kill_score)
-		Effects.punch(30.0)
-		_begin_respawn()
-		return kill_score
-	return 0
+	var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")
+	if bird and bird.has_method("add_kill"):
+		bird.add_kill()
+	ScorePopup.spawn(center(), _kill_score)
+	Effects.punch(30.0)
+	_leave()
+	return _kill_score
+
+func _leave() -> void:
+	if _is_gone:
+		return
+	_is_gone = true
+	gone.emit(self)
+	queue_free()
 
 func _on_body_entered(body: Node2D) -> void:
-	if not _active or _respawning:
+	if _is_gone or body.name != "Bird":
 		return
-	if body.name != "Bird":
-		return
-
 	var zapped: AudioStreamPlayer2D = get_tree().current_scene.get_node_or_null("Pausable/Audio/Zapped")
 	if zapped != null:
 		zapped.play()
 	body.take_damage()
-
-
-func _begin_respawn() -> void:
-	if _respawning:
-		return
-
-	_active = false
-	_respawning = true
-	visible = false
-	set_deferred("monitoring", false)
-	set_deferred("monitorable", false)
-	_set_collision_enabled(false)
-	await get_tree().create_timer(respawn_delay, false).timeout
-	if not is_inside_tree() or _game_finished() or not _respawning:
-		return
-
-	_respawning = false
-	activate()
-
-func deactivate() -> void:
-	_active = false
-	_respawning = false
-	visible = false
-	set_deferred("monitoring", false)
-	set_deferred("monitorable", false)
-	_set_collision_enabled(false)
-
-func _set_collision_enabled(enabled: bool) -> void:
-	for child in get_children():
-		if child is CollisionShape2D:
-			child.set_deferred("disabled", not enabled)
-
-func _game_finished() -> bool:
-	var game_over_card: TextureButton = get_tree().current_scene.get_node_or_null("Pausable/UI/GameOver")
-	return game_over_card != null and game_over_card.visible

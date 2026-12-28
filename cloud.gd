@@ -1,10 +1,11 @@
 extends CloudBase
 # A cloud either flies straight across the screen (FLY_BY) or belongs to a formation.
-# Formation clouds are given orders by cloud_spawner.gd: enter, hold, wind up, dive.
+# Formation clouds are given orders by cloud_spawner.gd: enter, hold, wind up, dive, or
+# follow a giant.
 
 signal defeated(cloud: Node)
 
-enum State { FLY_BY, ENTER, HOLD, WIND_UP, DIVE }
+enum State { FLY_BY, ENTER, HOLD, WIND_UP, DIVE, FOLLOW }
 
 const BOB_HEIGHT := 25.0
 const OFFSCREEN_RIGHT_X := 1600.0
@@ -14,9 +15,6 @@ const EnemyHealth := preload("res://enemy_health.gd")
 # Clouds with at least this many hit points show a life bar.
 const LIFE_BAR_MIN_HP := 3
 const LIFE_BAR_GAP := 130.0
-# How a snake formation slithers in place.
-const SNAKE_WAVELENGTH := 280.0
-const SNAKE_SPEED := 2.5
 
 @export_enum("angry", "happy", "sad", "horse", "stab", "spear", "flex") var enemy_type := "angry"
 @export var min_speed := 10.0
@@ -31,19 +29,17 @@ const SNAKE_SPEED := 2.5
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
 
 var speed := 0.0
+# Goes on self_modulate, because enemy_health.gd uses modulate for the hit flash.
+var tint := Color.WHITE
 
 var state := State.FLY_BY
 var role := "bee"
 var slot := Vector2.ZERO
 var dives_left := 0
 var is_escort := false
-# The leader this cloud is escorting, if any.
+# The cloud or giant this cloud is escorting, if any.
 var leader: Node
-# Clouds that arrived together in a V or snake share an id. 0 means none.
-var squad_id := 0
-# Snake formations: place in line (0 is the head, -1 is not a snake) and how far it sways.
-var snake_index := -1
-var snake_sway := 0.0
+var _follow_offset := Vector2.ZERO
 # Shielded clouds can only be hurt while winding up or diving.
 var shielded := false
 # Set when the cloud died by blowing up with its leader.
@@ -75,6 +71,7 @@ func configure(config: Dictionary) -> void:
 	spawn_x_max = float(config.get("spawn_x_max", spawn_x_max))
 	despawn_x = float(config.get("despawn_x", despawn_x))
 	hits_required = int(config.get("hits_required", hits_required))
+	tint = config.get("tint", tint)
 	kill_score = int(config.get("kill_score", kill_score))
 	_health.refill(hits_required)
 	_health.visible = hits_required >= LIFE_BAR_MIN_HP
@@ -85,6 +82,7 @@ func _apply_spawn_settings() -> void:
 		return
 	if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(enemy_type):
 		animated_sprite.play(enemy_type)
+	animated_sprite.self_modulate = tint
 	speed_increase_loop()
 	position.x = randf_range(spawn_x_min, spawn_x_max)
 	position.y = screen_y()
@@ -116,11 +114,10 @@ func _process(delta: float) -> void:
 			if position.x < despawn_x:
 				queue_free()
 		State.HOLD:
-			var seconds := Time.get_ticks_msec() / 1000.0
-			var bob := sin(seconds * 1.7) * BOB_HEIGHT
-			if snake_index >= 0:
-				bob = sin(slot.x / SNAKE_WAVELENGTH + seconds * SNAKE_SPEED) * snake_sway
-			set_center(center().lerp(slot + Vector2(0, bob), minf(8.0 * delta, 1.0)))
+			set_center(center().lerp(slot + Vector2(0, _bob()), minf(8.0 * delta, 1.0)))
+		State.FOLLOW:
+			if is_instance_valid(leader):
+				set_center(leader.center() + _follow_offset + Vector2(0, _bob()))
 		State.WIND_UP:
 			set_center(_wind_up_center + Vector2(randf_range(-10, 10), randf_range(-10, 10)))
 		State.ENTER, State.DIVE:
@@ -133,6 +130,16 @@ func center() -> Vector2:
 
 func set_center(point: Vector2) -> void:
 	position = point - _center_offset
+
+func _bob() -> float:
+	return sin(Time.get_ticks_msec() / 1000.0 * 1.7) * BOB_HEIGHT
+
+# Trails behind a giant until cloud_spawner.gd gives it a place in the formation.
+func follow(giant: Node, offset: Vector2) -> void:
+	state = State.FOLLOW
+	leader = giant
+	_follow_offset = offset
+	set_center(giant.center() + offset)
 
 func enter_formation(points: Array[Vector2], home: Vector2, move_speed: float) -> void:
 	slot = home

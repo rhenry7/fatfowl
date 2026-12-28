@@ -5,31 +5,47 @@ extends Node2D
 # then peel off and dive left at the bird. Roles decide how a cloud dives:
 #   bee        dives at the bird, makes a tight U-turn and flies back to its place
 #   butterfly  weaves through in wide S-curves
-#   leader     dives straight through, bringing up to two butterflies along as escorts.
+#   leader     dives straight through, bringing up to two weaker clouds along as escorts.
 #              Shoot the leader mid-dive and its escorts blow up with it.
 # Bees line up in front and shield the butterflies, which shield the leaders.
 # A flex cloud splits into two small ones when it is shot.
 #
-# A squad is either a list of cloud types, which join the grid, or a shape:
-#   {"shape": "v", "head": "stab", "body": "angry", "count": 7}
-#   {"shape": "snake", ...}          one snake, slithering in from the right
-#   {"shape": "double_snake", ...}   two snakes, "count" clouds in each
-#   {"shape": "armada", ...}         a double snake with a V between them
-#                                    ("v_head" and "v_body" set the clouds in the V)
+# Each squad is a list of cloud types that flies in single file, so list the strongest first
+# and the weaker ones follow it in. Giants (cyclopes and harpies) outrank every cloud: they
+# arrive before the squads and march across the screen with their own troop behind them.
+# When a giant falls or leaves, its troop joins the formation.
 
 const NORMAL_CLOUD_SCENE = preload("res://cloud_enemies.tscn")
 const ADVANCED_CLOUD_SCENE = preload("res://advanced_clouds.tscn")
 
-# speed_scale multiplies the wave's cloud speed. weight is how common the type is.
+# speed_scale multiplies the wave's cloud speed or dive speed. weight is how common the type is.
+# tint is optional and colours the drawing (multiplied, so white changes nothing).
 const CLOUD_TYPES := {
 	"happy": {"role": "bee", "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 0.9, "hits_required": 1, "kill_score": 100},
-	"sad": {"role": "bee", "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.0, "hits_required": 1, "kill_score": 100},
-	"angry": {"role": "butterfly", "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.2, "hits_required": 1, "kill_score": 100},
+	"sad": {"role": "bee", "tint": Color(1.0, 0.83, 1.05), "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.0, "hits_required": 1, "kill_score": 100},
+	"angry": {"role": "butterfly", "tint": Color(1.0, 0.54, 0.56), "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.2, "hits_required": 1, "kill_score": 100},
 	"flex": {"role": "butterfly", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.0, "hits_required": 2, "kill_score": 300},
 	"spear": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.1, "hits_required": 3, "kill_score": 300},
-	"stab": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 2.0, "speed_scale": 1.0, "hits_required": 3, "kill_score": 300},
+	"stab": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 2.0, "speed_scale": 1.25, "hits_required": 3, "kill_score": 300},
 	"horse": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 1.5, "speed_scale": 0.7, "hits_required": 5, "kill_score": 600},
 }
+
+# speed is in pixels per second at GIANT_BASE_DIVE_SPEED; waves with faster dives have faster giants.
+const GIANT_TYPES := {
+	"cyclops": {"scene": preload("res://cyclops.tscn"), "speed": 150.0, "weave": 0.0, "hp": 12, "kill_score": 2000},
+	"harpy": {"scene": preload("res://harpy.tscn"), "speed": 240.0, "weave": 170.0, "hp": 8, "kill_score": 2000},
+}
+const GIANT_BASE_DIVE_SPEED := 540.0
+const GIANT_START_X := 1500.0
+# Distance between one giant and the next, so there is always room to fly around them.
+const GIANT_SPACING := 1000.0
+const GIANT_LANE_OFFSET := 290.0
+# The squads wait until the first giant is dead or has marched past this point.
+const GIANT_PASSED_X := 250.0
+# A troop follows in pairs behind its giant.
+const TROOP_GAP_X := 520.0
+const TROOP_STEP_X := 300.0
+const TROOP_OFFSET_Y := 170.0
 
 # Just past the right edge of the screen.
 @export var spawn_x_min := 1350.0
@@ -38,6 +54,8 @@ const CLOUD_TYPES := {
 @export var despawn_x := -1500.0
 @export var advanced_despawn_x := -2100.0
 
+@onready var _giant_parent: Node = get_parent().get_node("RoamingEnemies")
+
 const BEE_SLOT_X := [200.0, 500.0]
 const BUTTERFLY_SLOT_X := [500.0, 200.0]
 const SMALL_SLOT_Y := [0.0, -280.0, 280.0, -560.0, 560.0]
@@ -45,16 +63,6 @@ const LARGE_SLOT_X := [880.0]
 const LARGE_SLOT_Y := [0.0, -480.0, 480.0]
 const SCREEN_CENTER_Y := -129.0
 
-# Shapes. The head points at the bird, on the left.
-const HEAD_X := 100.0
-const HEAD_GAP := 330.0
-const V_STEP_X := 180.0
-const V_ENTRY_SPEED := 900.0
-const SNAKE_STEP_X := 170.0
-const SNAKE_ENTRY_SPEED := 750.0
-const SNAKE_DIVE_CHANCE := 0.45
-# A shape waits until no more clouds than this are left before it arrives.
-const CLEAR_COUNT := 3
 const SPLIT_SPEED := 600.0
 const DIVE_Y_MIN := -780.0
 const DIVE_Y_MAX := 500.0
@@ -62,6 +70,7 @@ const EXIT_X := -1700.0
 
 const ENTRY_SPEED := 1200.0
 const ENTRY_SPACING := 0.25
+const LARGE_ENTRY_SPACING := 0.55
 const SQUAD_GAP := 0.3
 # Dives aim this many seconds ahead of where the bird is moving.
 const AIM_LEAD := 0.35
@@ -70,6 +79,9 @@ const WIND_UP_TIME := 0.45
 # Each cloud leaves for good after this many dives, so a wave always ends.
 const DIVES_PER_CLOUD := 2
 const LEADER_CHANCE := 0.4
+const MAX_ESCORTS := 2
+# No cloud dives faster than this, however late the wave or quick the cloud.
+const MAX_DIVE_SPEED := 1000.0
 # Shooting down a diving leader stops new dives for this long.
 const BREATHER_TIME := 2.0
 # When this few clouds are left they get desperate: faster, with almost no pause.
@@ -90,10 +102,9 @@ const BONUS_RIBBONS := [
 
 var _slots := {}
 var _squads_done := false
-# True while a shape is waiting off screen for the last few clouds to go.
-var _shape_waiting := false
+var _giants_done := false
+var _giants: Array[CyclopsEnemy] = []
 var _most_alive := 0
-var _next_squad_id := 1
 var _dive_cooldown := 0.0
 
 # Goes up whenever a wave starts or is stopped, so an old wave knows to quit.
@@ -125,15 +136,19 @@ func run_wave(wave: Dictionary) -> void:
 
 func stop() -> void:
 	_generation += 1
+	for giant in _giants:
+		giant.queue_free()
+	_giants.clear()
 
 # --- Formations ---
 
 func _run_formation(wave: Dictionary, generation: int) -> void:
 	_slots.clear()
 	_squads_done = false
-	_shape_waiting = false
+	_giants_done = false
 	_most_alive = 0
 	_dive_cooldown = 1.0
+	_bring_in_giants(wave, generation)
 	_bring_in_squads(wave, generation)
 
 	const TICK := 0.1
@@ -141,11 +156,12 @@ func _run_formation(wave: Dictionary, generation: int) -> void:
 		await _wait(TICK)
 		_dive_cooldown -= TICK
 		var alive := _active_enemy_count()
-		if _squads_done and alive == 0:
+		var all_arrived := _squads_done and _giants_done
+		if all_arrived and alive == 0 and _giants.is_empty():
 			return
 		_most_alive = maxi(_most_alive, alive)
 		var thinned := 1.0 - float(alive) / maxi(_most_alive, 1)
-		var desperate := (_squads_done or _shape_waiting) and alive <= DESPERATE_COUNT
+		var desperate := all_arrived and alive <= DESPERATE_COUNT
 		var max_divers: int = wave["divers"] + (1 if desperate else 0)
 		if _dive_cooldown > 0.0 or _diving_groups() >= max_divers:
 			continue
@@ -154,38 +170,31 @@ func _run_formation(wave: Dictionary, generation: int) -> void:
 			if desperate:
 				_dive_cooldown = DESPERATE_GAP
 
+# Squads take turns coming from the top, the bottom, and both sides at once.
 func _bring_in_squads(wave: Dictionary, generation: int) -> void:
-	var from_top := randf() < 0.5
-	var shields: bool = wave.get("shields", false)
-	var after_shape := false
-	for squad in wave["squads"]:
-		var is_shape := squad is Dictionary
-		if is_shape or after_shape:
-			_shape_waiting = true
-			while _active_enemy_count() > CLEAR_COUNT:
-				await _wait(0.1)
-				if generation != _generation:
-					return
-			_shape_waiting = false
-			_most_alive = 0
-		after_shape = is_shape
-		if is_shape:
-			await _bring_in_shape(squad, shields, generation)
+	if wave.has("giants"):
+		var first := _giants[0]
+		while is_instance_valid(first) and first.center().x > GIANT_PASSED_X:
+			await _wait(0.1)
 			if generation != _generation:
 				return
-			continue
-		for type in squad:
+	var shields: bool = wave.get("shields", false)
+	var entrance := randi() % 3
+	for squad in wave["squads"]:
+		for i in squad.size():
+			var type: String = squad[i]
 			var slot_position = _free_slot(type)
 			while slot_position == null:
 				await _wait(0.2)
 				if generation != _generation:
 					return
 				slot_position = _free_slot(type)
+			var from_top: bool = entrance == 0 or (entrance == 2 and i % 2 == 0)
 			_spawn_in_formation(type, slot_position, from_top, shields)
-			await _wait(ENTRY_SPACING)
+			await _wait(LARGE_ENTRY_SPACING if _is_large(type) else ENTRY_SPACING)
 			if generation != _generation:
 				return
-		from_top = not from_top
+		entrance = (entrance + 1) % 3
 		await _wait(SQUAD_GAP)
 		if generation != _generation:
 			return
@@ -215,75 +224,60 @@ func _spawn_in_formation(type: String, slot_position: Vector2, from_top: bool, s
 	points.append(slot_position)
 	cloud.enter_formation(points, slot_position, ENTRY_SPEED)
 
-# --- Shapes ---
+# --- Giants ---
 
-func _bring_in_shape(squad: Dictionary, shields: bool, generation: int) -> void:
-	match squad["shape"]:
-		"v":
-			_spawn_v(squad["head"], squad["body"], squad["count"], 215.0, shields)
-		"snake":
-			await _spawn_snakes(squad, [SCREEN_CENTER_Y], 170.0, shields, generation)
-		"double_snake":
-			await _spawn_snakes(squad, [-500.0, 240.0], 110.0, shields, generation)
-		"armada":
-			_spawn_v(squad["v_head"], squad["v_body"], 5, 165.0, shields)
-			await _spawn_snakes(squad, [-650.0, 330.0], 50.0, shields, generation)
-	# Let the shape finish arriving so the player gets to see it.
-	await _wait(1.5)
+func _bring_in_giants(wave: Dictionary, generation: int) -> void:
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var pace: float = wave["dive_speed"] / GIANT_BASE_DIVE_SPEED
+	var queue := []
+	for group in wave.get("giants", []):
+		for i in int(group["count"]):
+			queue.append(group)
+	for i in queue.size():
+		var type: Dictionary = GIANT_TYPES[queue[i]["type"]]
+		var speed: float = type["speed"] * pace
+		# A lone giant takes the middle. Several alternate between the top and the bottom.
+		var lane_y := SCREEN_CENTER_Y
+		if queue.size() > 1:
+			lane_y += GIANT_LANE_OFFSET * side
+			side = -side
+		var giant: CyclopsEnemy = type["scene"].instantiate()
+		_giant_parent.add_child(giant)
+		_giants.append(giant)
+		giant.gone.connect(_on_giant_gone)
+		giant.march(Vector2(GIANT_START_X, lane_y), speed, type["weave"], type["hp"], type["kill_score"])
+		var troop: Array = queue[i].get("troop", [])
+		for t in troop.size():
+			var row := 1.0 if t % 2 == 1 else -1.0
+			_create_cloud(troop[t], false).follow(giant, Vector2(TROOP_GAP_X + TROOP_STEP_X * (t / 2), TROOP_OFFSET_Y * row))
+		if i < queue.size() - 1:
+			await _wait(GIANT_SPACING / speed)
+			if generation != _generation:
+				return
+	_giants_done = true
 
-# The head sits at the point of the V, nearest the bird, with the arms trailing behind it.
-func _spawn_v(head: String, body: String, count: int, step_y: float, shields: bool) -> void:
-	var squad_id := _new_squad_id()
-	var tip := Vector2(HEAD_X, SCREEN_CENTER_Y)
-	for i in count:
-		var offset := Vector2.ZERO
-		if i > 0:
-			var row := (i + 1) / 2
-			offset = Vector2(HEAD_GAP + V_STEP_X * (row - 1), step_y * row * (-1 if i % 2 == 1 else 1))
-		var cloud := _create_cloud(head if i == 0 else body, shields)
-		cloud.squad_id = squad_id
-		if i == 0:
-			cloud.role = "leader"
-		# The whole V flies in together, overshoots, then settles back.
-		var points: Array[Vector2] = [Vector2(1700, SCREEN_CENTER_Y), Vector2(900, SCREEN_CENTER_Y - 160),
-			Vector2(-250, SCREEN_CENTER_Y + 80), tip]
-		for p in points.size():
-			points[p] += offset
-		cloud.enter_formation(points, points.back(), V_ENTRY_SPEED)
+func _on_giant_gone(giant: CyclopsEnemy) -> void:
+	_giants.erase(giant)
+	for cloud in get_children():
+		if cloud.is_queued_for_deletion() or cloud.state != cloud.State.FOLLOW or cloud.leader != giant:
+			continue
+		cloud.leader = null
+		var start: Vector2 = cloud.center()
+		var home = _free_slot(cloud.enemy_type)
+		if home == null:
+			home = Vector2(clampf(start.x, 100.0, 900.0), clampf(start.y, DIVE_Y_MIN, DIVE_Y_MAX))
+		else:
+			_slots[home] = cloud
+		# If the giant got away, its troop circles round and comes back in from the right.
+		if start.x < despawn_x + 300.0:
+			start = Vector2(cloud.OFFSCREEN_RIGHT_X, home.y)
+		cloud.enter_formation([start, home] as Array[Vector2], home, SPLIT_SPEED)
 
-# Clouds follow the head along one winding line, then keep slithering in place.
-func _spawn_snakes(squad: Dictionary, lanes: Array, sway: float, shields: bool, generation: int) -> void:
-	var squad_ids := lanes.map(func(_lane): return _new_squad_id())
-	for i in int(squad["count"]):
-		var rest_x := HEAD_X if i == 0 else HEAD_X + HEAD_GAP + SNAKE_STEP_X * (i - 1)
-		for lane in lanes.size():
-			var lane_y: float = lanes[lane]
-			var cloud := _create_cloud(squad["head"] if i == 0 else squad["body"], shields)
-			cloud.squad_id = squad_ids[lane]
-			cloud.snake_index = i
-			cloud.snake_sway = sway
-			if i == 0:
-				cloud.role = "leader"
-			# Swoop in from the top or bottom corner, then wind along the lane.
-			var corner_y := -1350.0 if lane_y <= SCREEN_CENTER_Y else 1100.0
-			var points: Array[Vector2] = [Vector2(1750, corner_y)]
-			var x := 1500.0
-			while x > rest_x:
-				points.append(Vector2(x, lane_y + sin(x / cloud.SNAKE_WAVELENGTH) * sway))
-				x -= 100.0
-			points.append(Vector2(rest_x, lane_y + sin(rest_x / cloud.SNAKE_WAVELENGTH) * sway))
-			cloud.enter_formation(points, Vector2(rest_x, lane_y), SNAKE_ENTRY_SPEED)
-		var gap_ahead := HEAD_GAP if i == 0 else SNAKE_STEP_X
-		await _wait(gap_ahead / SNAKE_ENTRY_SPEED)
-		if generation != _generation:
-			return
-
-func _new_squad_id() -> int:
-	_next_squad_id += 1
-	return _next_squad_id
+func _is_large(type: String) -> bool:
+	return CLOUD_TYPES[type]["scene"] == ADVANCED_CLOUD_SCENE
 
 func _free_slot(type: String) -> Variant:
-	var large: bool = CLOUD_TYPES[type]["scene"] == ADVANCED_CLOUD_SCENE
+	var large := _is_large(type)
 	var columns := LARGE_SLOT_X
 	if not large:
 		columns = BEE_SLOT_X if CLOUD_TYPES[type]["role"] == "bee" else BUTTERFLY_SLOT_X
@@ -309,42 +303,23 @@ func _launch_dive(dive_speed: float, generation: int) -> bool:
 		return false
 	var leaders := ready_clouds.filter(func(cloud): return cloud.role == "leader")
 	var others := ready_clouds.filter(func(cloud): return cloud.role != "leader")
-	var group := _snake_ready_to_dive(ready_clouds)
-	if not group.is_empty() and randf() < SNAKE_DIVE_CHANCE:
-		_dive_group(group, dive_speed, generation)
-		return true
+	var group := []
 	if not leaders.is_empty() and (others.is_empty() or randf() < LEADER_CHANCE):
 		var leader = leaders.pick_random()
-		var escorts := others.filter(func(cloud):
-			return cloud.role == "butterfly" if leader.squad_id == 0 else cloud.squad_id == leader.squad_id)
-		escorts.sort_custom(func(a, b): return absf(a.slot.y - leader.slot.y) < absf(b.slot.y - leader.slot.y))
-		group = [leader] + escorts.slice(0, 2)
+		# Butterflies make the best escorts. Bees fill in when there are not enough of them.
+		others.sort_custom(func(a, b):
+			if a.role != b.role:
+				return a.role == "butterfly"
+			return absf(a.slot.y - leader.slot.y) < absf(b.slot.y - leader.slot.y))
+		group = [leader] + others.slice(0, MAX_ESCORTS)
 	else:
 		group = [others.pick_random()]
-	_dive_group(group, dive_speed, generation)
+	# The one in front sets the pace for its escorts.
+	var speed_scale: float = CLOUD_TYPES[group[0].enemy_type]["speed_scale"]
+	_dive_group(group, minf(dive_speed * speed_scale, MAX_DIVE_SPEED), generation)
 	return true
 
-# A snake with at least three clouds in place, head first. Only one snake dives at a time.
-func _snake_ready_to_dive(ready_clouds: Array) -> Array:
-	var snakes := {}
-	for cloud in get_children():
-		if cloud.snake_index >= 0 and cloud.is_escort and cloud.state in [cloud.State.WIND_UP, cloud.State.DIVE]:
-			return []
-	for cloud in ready_clouds:
-		if cloud.snake_index >= 0:
-			snakes.get_or_add(cloud.squad_id, []).append(cloud)
-	var choices := snakes.values().filter(func(members): return members.size() >= 3)
-	if choices.is_empty():
-		return []
-	var snake: Array = choices.pick_random()
-	snake.sort_custom(func(a, b): return a.snake_index < b.snake_index)
-	return snake
-
 func _dive_group(group: Array, dive_speed: float, generation: int) -> void:
-	# Read these first: the leader may be shot while it winds up.
-	var snake_dive: bool = group.size() > 1 and group[0].snake_index >= 0 and group[1].snake_index >= 0 \
-		and (group.size() > 3 or group[0].role != "leader")
-	var front: Vector2 = group[0].slot
 	for i in group.size():
 		group[i].wind_up(i > 0)
 	await _wait(WIND_UP_TIME)
@@ -360,14 +335,6 @@ func _dive_group(group: Array, dive_speed: float, generation: int) -> void:
 	for i in group.size():
 		var cloud = group[i]
 		if not is_instance_valid(cloud) or cloud.is_queued_for_deletion():
-			continue
-		if snake_dive:
-			# Everyone follows the head's winding path, still one behind the other.
-			var trail := _dive_points("butterfly", front, target, true)
-			if i > 0:
-				cloud.leader = leader
-				trail.push_front(cloud.slot)
-			cloud.dive(trail, dive_speed, multiplier if i == 0 else 2)
 			continue
 		var role: String = "leader" if i > 0 else cloud.role
 		var points := _dive_points(role, cloud.slot, target, cloud.dives_left <= 1)
