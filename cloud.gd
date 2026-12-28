@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 			set_center(center().lerp(slot + Vector2(0, _bob()), minf(8.0 * delta, 1.0)))
 		State.FOLLOW:
 			if is_instance_valid(leader):
-				set_center(leader.center() + _follow_offset + Vector2(0, _bob()))
+				set_center(leader.trail_point(_follow_offset) + Vector2(0, _bob()))
 		State.WIND_UP:
 			set_center(_wind_up_center + Vector2(randf_range(-10, 10), randf_range(-10, 10)))
 		State.ENTER, State.DIVE:
@@ -139,7 +139,7 @@ func follow(giant: Node, offset: Vector2) -> void:
 	state = State.FOLLOW
 	leader = giant
 	_follow_offset = offset
-	set_center(giant.center() + offset)
+	set_center(giant.trail_point(offset))
 
 func enter_formation(points: Array[Vector2], home: Vector2, move_speed: float) -> void:
 	slot = home

@@ -6,7 +6,6 @@ const WAVE_MANAGER = preload("res://wave_manager.gd")
 @onready var zeusBody = $"Pausable/Enemies"
 @onready var lightning = $"Pausable/Enemies2"
 @onready var player = $"Pausable/Bird"
-@onready var surfer = $"Pausable/Surfer"
 @onready var zeusFist = $Pausable/Enemies/ZeusFist
 @onready var lightningBolt4 = $Pausable/Enemies4/LargeBolt
 @onready var lightningBolt3 = $Pausable/Enemies3/LargeBolt
@@ -27,7 +26,6 @@ func _ready() -> void:
 	lightning.visible = false
 	lightningBolt4.visible = false
 	lightningBolt3.visible = false
-	surfer.visible = false
 	zeusSnake.visible = false
 	zeusBossHead.visible = false
 	process_mode = Node.PROCESS_MODE_ALWAYS

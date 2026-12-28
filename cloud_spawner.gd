@@ -11,7 +11,7 @@ extends Node2D
 # A flex cloud splits into two small ones when it is shot.
 #
 # Each squad is a list of cloud types that flies in single file, so list the strongest first
-# and the weaker ones follow it in. Giants (cyclopes and harpies) outrank every cloud: they
+# and the weaker ones follow it in. Giants (cyclopes, harpies and surfers) outrank every cloud: they
 # arrive before the squads and march across the screen with their own troop behind them.
 # When a giant falls or leaves, its troop joins the formation.
 
@@ -31,9 +31,13 @@ const CLOUD_TYPES := {
 }
 
 # speed is in pixels per second at GIANT_BASE_DIVE_SPEED; waves with faster dives have faster giants.
+# weave is how far it swings up and down on the way, in pixels, and weave_rate how quickly.
+# single_file puts the troop in one line behind it instead of in pairs.
 const GIANT_TYPES := {
 	"cyclops": {"scene": preload("res://cyclops.tscn"), "speed": 150.0, "weave": 0.0, "hp": 12, "kill_score": 2000},
 	"harpy": {"scene": preload("res://harpy.tscn"), "speed": 240.0, "weave": 170.0, "hp": 8, "kill_score": 2000},
+	"surfer": {"scene": preload("res://surfer.tscn"), "speed": 320.0, "weave": 280.0, "weave_rate": 1.2,
+		"tilts": true, "single_file": true, "hp": 5, "kill_score": 1500},
 }
 const GIANT_BASE_DIVE_SPEED := 540.0
 const GIANT_START_X := 1500.0
@@ -42,7 +46,7 @@ const GIANT_SPACING := 1000.0
 const GIANT_LANE_OFFSET := 290.0
 # The squads wait until the first giant is dead or has marched past this point.
 const GIANT_PASSED_X := 250.0
-# A troop follows in pairs behind its giant.
+# A troop follows behind its giant.
 const TROOP_GAP_X := 520.0
 const TROOP_STEP_X := 300.0
 const TROOP_OFFSET_Y := 170.0
@@ -245,11 +249,13 @@ func _bring_in_giants(wave: Dictionary, generation: int) -> void:
 		_giant_parent.add_child(giant)
 		_giants.append(giant)
 		giant.gone.connect(_on_giant_gone)
-		giant.march(Vector2(GIANT_START_X, lane_y), speed, type["weave"], type["hp"], type["kill_score"])
+		giant.march(Vector2(GIANT_START_X, lane_y), speed, type)
 		var troop: Array = queue[i].get("troop", [])
 		for t in troop.size():
-			var row := 1.0 if t % 2 == 1 else -1.0
-			_create_cloud(troop[t], false).follow(giant, Vector2(TROOP_GAP_X + TROOP_STEP_X * (t / 2), TROOP_OFFSET_Y * row))
+			var offset := Vector2(TROOP_GAP_X + TROOP_STEP_X * (t / 2), TROOP_OFFSET_Y * (1.0 if t % 2 == 1 else -1.0))
+			if type.get("single_file", false):
+				offset = Vector2(TROOP_GAP_X + TROOP_STEP_X * t, 0.0)
+			_create_cloud(troop[t], false).follow(giant, offset)
 		if i < queue.size() - 1:
 			await _wait(GIANT_SPACING / speed)
 			if generation != _generation:

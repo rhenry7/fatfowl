@@ -8,7 +8,7 @@ extends Node
 #   squads      groups that fly in one after another. Each is a list of clouds in single
 #               file: put the strongest first and the weaker ones follow it.
 #               Strongest to weakest: horse, spear, stab, flex, angry, sad, happy
-#   giants      optional; cyclopes and harpies that arrive ahead of the squads. "count" is
+#   giants      optional; cyclopes, harpies and surfers that arrive ahead of the squads. "count" is
 #               how many, "troop" is the clouds that follow each one.
 #   shields     optional; leaders can only be hurt while they wind up and dive
 #   divers      how many clouds (or leaders with escorts) may dive at the same time
@@ -55,6 +55,9 @@ const WAVES: Array[Dictionary] = [
 	{"title": "Two Cyclopes!", "divers": 2, "dive_speed": 560, "gap": [1.5, 2.3],
 		"giants": [{"type": "cyclops", "count": 2, "troop": ["angry", "sad"]}],
 		"squads": [["flex", "angry", "sad"], ["sad", "sad", "happy", "happy"]]},
+	{"title": "Surf's up!", "divers": 2, "dive_speed": 570, "gap": [1.4, 2.2],
+		"giants": [{"type": "surfer", "count": 1, "troop": ["happy", "happy", "happy"]}],
+		"squads": [["stab", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy"]]},
 	{"title": "Beware the fist of Zeus!", "divers": 2, "dive_speed": 580, "gap": [1.3, 2.1],
 		"squads": [["spear", "angry", "angry"], ["stab", "sad", "sad"], ["angry", "happy", "happy", "happy"]],
 		"lanes": [["fist"]]},
@@ -68,6 +71,9 @@ const WAVES: Array[Dictionary] = [
 	{"title": "Three Cyclopes!", "divers": 2, "dive_speed": 610, "gap": [1.4, 2.1],
 		"giants": [{"type": "cyclops", "count": 3, "troop": ["angry", "sad"]}],
 		"squads": [["stab", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy"]]},
+	{"title": "Two Surfers!", "divers": 2, "dive_speed": 620, "gap": [1.3, 2.1],
+		"giants": [{"type": "surfer", "count": 2, "troop": ["angry", "sad", "sad"]}],
+		"squads": [["spear", "angry", "angry"], ["flex", "flex", "sad"], ["sad", "sad", "happy", "happy"]]},
 	{"title": "Pegasus rides the lightning!", "divers": 3, "dive_speed": 630, "gap": [1.2, 2.0],
 		"squads": [["horse", "angry", "angry"], ["spear", "angry", "angry"], ["flex", "sad", "sad", "sad"],
 			["happy", "happy", "happy", "happy"]],
@@ -81,7 +87,8 @@ const WAVES: Array[Dictionary] = [
 			["sad", "sad", "happy", "happy"]],
 		"lanes": [["grabber", "fist"]]},
 	{"title": "March of the giants!", "divers": 3, "dive_speed": 670, "gap": [1.3, 2.0],
-		"giants": [{"type": "cyclops", "count": 2, "troop": ["angry", "angry"]},
+		"giants": [{"type": "surfer", "count": 1, "troop": ["angry", "sad", "sad"]},
+			{"type": "cyclops", "count": 2, "troop": ["angry", "angry"]},
 			{"type": "harpy", "count": 1, "troop": ["angry", "angry"]}],
 		"squads": [["horse", "angry", "angry"], ["flex", "flex", "sad", "sad"], ["sad", "sad", "happy", "happy"]]},
 	{"title": "Zeus takes aim!", "divers": 3, "dive_speed": 690, "gap": [1.1, 1.8], "shields": true,
@@ -224,7 +231,7 @@ func _wave_config(number: int) -> Dictionary:
 	return _endless_wave(number)
 
 # After the scripted waves the game keeps going in rounds of four, each round harder than the
-# last: leaders with hazards, cyclopes, harpies with cyclopes, then a boss.
+# last: leaders with hazards, surfers with cyclopes, harpies with cyclopes, then a boss.
 func _endless_wave(number: int) -> Dictionary:
 	var extra := number - WAVES.size()
 	var game_round := (extra - 1) / 4
@@ -259,7 +266,8 @@ func _endless_wave(number: int) -> Dictionary:
 		arms.shuffle()
 		wave["lanes"] = [arms, ["bolt", "second_bolt"]]
 	elif step == 1:
-		wave["giants"] = [{"type": "cyclops", "count": mini(3 + game_round, 5), "troop": ["angry", "angry"]}]
+		wave["giants"] = [{"type": "surfer", "count": mini(1 + game_round, 3), "troop": ["angry", "angry", "sad"]},
+			{"type": "cyclops", "count": mini(3 + game_round, 4), "troop": ["angry", "angry"]}]
 	else:
 		wave["giants"] = [{"type": "harpy", "count": mini(2 + game_round, 3), "troop": ["angry", "angry"]},
 			{"type": "cyclops", "count": mini(1 + game_round, 3), "troop": ["angry", "sad"]}]

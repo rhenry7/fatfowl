@@ -1,0 +1,58 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://cyclops.gd" id="1_giant"]
+[ext_resource type="Texture2D" uid="uid://coe0kgq6vsd3c" path="res://animation/SurferZeus/surfer-1 8.png" id="2_surf"]
+[ext_resource type="Texture2D" uid="uid://bwlqvwrq318xr" path="res://animation/SurferZeus/surfer-2 5.png" id="3_surf"]
+[ext_resource type="Texture2D" uid="uid://3uktsvdgvtmj" path="res://animation/SurferZeus/surfer-3 5.png" id="4_surf"]
+[ext_resource type="Texture2D" uid="uid://cyg2g17snj4l" path="res://animation/SurferZeus/surfer-4 5.png" id="5_surf"]
+[ext_resource type="Texture2D" uid="uid://bepr0ivo1urk7" path="res://animation/SurferZeus/surfer-5 4.png" id="6_surf"]
+[ext_resource type="Texture2D" uid="uid://ceypxfnkusdxp" path="res://animation/SurferZeus/surfer-6 3.png" id="7_surf"]
+[ext_resource type="Texture2D" uid="uid://cnb24yntl4aef" path="res://animation/SurferZeus/surfer-7 3.png" id="8_surf"]
+[ext_resource type="Texture2D" uid="uid://48fw4ai3k3s1" path="res://animation/SurferZeus/surfer-8 3.png" id="9_surf"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_surfer"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_surf")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_surf")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_surf")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_surf")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_surf")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_surf")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_surf")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_surf")
+}],
+"loop": true,
+"name": &"default",
+"speed": 8.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_surfer"]
+size = Vector2(300, 370)
+
+[node name="Surfer" type="Area2D"]
+script = ExtResource("1_giant")
+
+[node name="Sprite2D" type="AnimatedSprite2D" parent="."]
+scale = Vector2(0.29, 0.29)
+sprite_frames = SubResource("SpriteFrames_surfer")
+animation = &"default"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(-43, -5)
+shape = SubResource("RectangleShape2D_surfer")

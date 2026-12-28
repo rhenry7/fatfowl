@@ -38,6 +38,9 @@ const DOUBLE_TAP_WINDOW := 0.3
 # when it hits something or leaves the screen, so hits reload faster than misses.
 const MAX_SHOTS_LIMIT := 6
 const SHOT_SPEED_LIMIT := 2400.0
+# The ammo circles use the same red as the fireball drawing.
+const AMMO_COLOR := Color("#ff3303")
+const AMMO_ICON_SIZE := 52
 var MAX_SHOTS := 3
 var SHOT_SPEED := 800.0
 var _shots_in_air := 0
@@ -121,17 +124,18 @@ func _ready() -> void:
 func _setup_ammo() -> void:
 	dash_bar.visible = false
 	_ammo_row = HBoxContainer.new()
-	_ammo_row.position = Vector2(60, 115)
+	_ammo_row.position = Vector2(69, 125)
 	dash_bar.get_parent().add_child.call_deferred(_ammo_row)
-	var sample := fireball.instantiate()
-	var texture: Texture2D = sample.get_node("Area2D/AnimatedSprite2D").sprite_frames.get_frame_texture("fire", 0)
-	sample.free()
+	_ammo_row.add_theme_constant_override("separation", 18)
+	var circle := StyleBoxFlat.new()
+	circle.bg_color = AMMO_COLOR
+	circle.set_corner_radius_all(AMMO_ICON_SIZE / 2)
+	circle.corner_detail = 16
 	for i in MAX_SHOTS_LIMIT:
-		var icon := TextureRect.new()
-		icon.texture = texture
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(100, 100)
+		var icon := Panel.new()
+		icon.add_theme_stylebox_override("panel", circle)
+		icon.custom_minimum_size = Vector2(AMMO_ICON_SIZE, AMMO_ICON_SIZE)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_ammo_row.add_child(icon)
 	_update_ammo()
 
@@ -142,7 +146,7 @@ func _setup_ammo() -> void:
 # Bright icons are ready to fire, faint ones are in the air.
 func _update_ammo() -> void:
 	for i in _ammo_row.get_child_count():
-		var icon: TextureRect = _ammo_row.get_child(i)
+		var icon: Panel = _ammo_row.get_child(i)
 		icon.visible = i < MAX_SHOTS
 		icon.modulate.a = 1.0 if i < MAX_SHOTS - _shots_in_air else 0.2
 
