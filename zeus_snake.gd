@@ -19,7 +19,7 @@ func on_hit() -> int:
 	if _health.take_hit():
 		var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")
 		if bird and bird.has_method("add_kill"):
-			bird.add_kill()
+			bird.add_kill(true)
 		ScorePopup.spawn(global_position, kill_score)
 		Effects.punch(40.0)
 		deactivate()
@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 
 func _run_attack_loop() -> void:
 	while true:
-		await get_tree().create_timer(7.0, false).timeout
+		await get_tree().create_timer(3.5, false).timeout
 		if not visible:
 			continue
 		sprite.play("attack")
@@ -73,11 +73,16 @@ func _run_attack_loop() -> void:
 
 func _fire() -> void:
 	if visible:
-		var fireball = FIREBALL_SCENE.instantiate()
-		get_parent().add_child(fireball)
-		# Offset counters the Area2D + sprite internal positions in snake_fireball.tscn
-		# so the fireball visually appears at the snake's mouth
-		fireball.global_position = sprite.global_position - Vector2(1000, 396)
+		for drift in [-170.0, 0.0, 170.0]:
+			_spit(drift)
+
+func _spit(drift: float) -> void:
+	var fireball = FIREBALL_SCENE.instantiate()
+	fireball.get_node("Area2D").drift = drift
+	get_parent().add_child(fireball)
+	# Offset counters the Area2D + sprite internal positions in snake_fireball.tscn
+	# so the fireball visually appears at the snake's mouth
+	fireball.global_position = sprite.global_position - Vector2(1000, 396)
 
 func _on_body_entered(body: Node2D) -> void:
 	if body.name == "Bird":

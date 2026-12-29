@@ -4,7 +4,7 @@ extends Area2D
 # === Export Variables (adjustable in Inspector) ===
 @export var fall_speed: float = 500.0  # Pixels per second the feather falls
 @export var bottom_limit: float = 2000.0  # Y position where feather respawns if missed
-@export var respawn_wait: float = 40.0  # Seconds until the next feather, whether caught or missed
+@export var respawn_wait: float = 75.0  # Seconds until the next feather, whether caught or missed
 @onready var animated_sprite = $Feather  # Reference to the animated sprite
 @onready var collision = $CollisionShape2D
 var _respawning := false

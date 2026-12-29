@@ -23,7 +23,12 @@ extends Node
 #   speed       [slowest, fastest] cloud speed in pixels per second
 #   gap         [shortest, longest] pause between clouds in seconds
 #
+# Arm rounds (no clouds, just Zeus): leave out squads and clouds and give only "arms".
+#
 # Any wave:
+#   arms        optional; Zeus punches and grabs, left and right in turn, on the beat. "sets" is a
+#               list of [move, how many, beats between them]; see zeus_arms.gd. During a wave the
+#               sets take turns with "rest" seconds between them. An arm round plays them once.
 #   lanes       optional background hazards. Each lane runs ONE hazard at a time and
 #               rotates through its list; two lanes means two hazards at once.
 #   targets     optional bosses. The wave lasts until they are beaten or gone.
@@ -38,80 +43,95 @@ const FIRST_WAVE := 1
 
 # Each new enemy is introduced once, on its own, then comes back in bigger numbers.
 const WAVES: Array[Dictionary] = [
-	{"title": "", "divers": 1, "dive_speed": 420, "gap": [2.0, 2.8],
+	{"title": "", "divers": 1, "dive_speed": 480, "gap": [1.6, 2.2],
 		"squads": [["happy", "happy", "happy"], ["happy", "happy", "happy"]]},
-	{"title": "", "divers": 1, "dive_speed": 460, "gap": [1.7, 2.5],
+	{"title": "", "divers": 1, "dive_speed": 530, "gap": [1.3, 2.0],
 		"squads": [["sad", "sad", "happy", "happy"], ["sad", "sad", "happy", "happy"]]},
-	{"title": "Angry clouds!", "divers": 2, "dive_speed": 490, "gap": [1.6, 2.4],
+	{"title": "Angry clouds!", "divers": 2, "dive_speed": 560, "gap": [1.2, 1.9],
 		"squads": [["angry", "sad", "sad"], ["angry", "sad", "sad"], ["happy", "happy", "happy"]]},
-	{"title": "Muscle cloud!", "divers": 2, "dive_speed": 520, "gap": [1.5, 2.3],
-		"squads": [["flex", "angry", "angry"], ["sad", "sad", "sad"], ["happy", "happy", "happy"]]},
+	{"title": "Round 1: dodge the fists!",
+		"arms": {"sets": [["punch", 4, 8], ["punch", 4, 7]]}},
+	{"title": "Muscle cloud!", "divers": 2, "dive_speed": 600, "gap": [1.2, 1.8],
+		"squads": [["flex", "angry", "angry"], ["sad", "sad", "sad"], ["happy", "happy", "happy"]],
+		"arms": {"sets": [["punch", 2, 8]], "rest": 4.0}},
 
-	{"title": "The Cyclops!", "divers": 1, "dive_speed": 520, "gap": [1.6, 2.4],
+	{"title": "The Cyclops!", "divers": 1, "dive_speed": 600, "gap": [1.2, 1.9],
 		"giants": [{"type": "cyclops", "count": 1, "troop": ["sad", "sad"]}],
 		"squads": [["angry", "sad", "sad"], ["happy", "happy", "happy"]]},
-	{"title": "Follow the leader!", "divers": 2, "dive_speed": 550, "gap": [1.4, 2.2],
-		"squads": [["stab", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy", "happy"]]},
-	{"title": "Two Cyclopes!", "divers": 2, "dive_speed": 560, "gap": [1.5, 2.3],
+	{"title": "Follow the leader!", "divers": 2, "dive_speed": 630, "gap": [1.1, 1.7],
+		"squads": [["stab", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy", "happy"]],
+		"arms": {"sets": [["punch", 3, 7]], "rest": 3.0}},
+	{"title": "Two Cyclopes!", "divers": 2, "dive_speed": 640, "gap": [1.2, 1.8],
 		"giants": [{"type": "cyclops", "count": 2, "troop": ["angry", "sad"]}],
 		"squads": [["flex", "angry", "sad"], ["sad", "sad", "happy", "happy"]]},
-	{"title": "Surf's up!", "divers": 2, "dive_speed": 570, "gap": [1.4, 2.2],
+	{"title": "Surf's up!", "divers": 2, "dive_speed": 660, "gap": [1.1, 1.7],
 		"giants": [{"type": "surfer", "count": 1, "troop": ["happy", "happy", "happy"]}],
-		"squads": [["stab", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy"]]},
-	{"title": "Beware the fist of Zeus!", "divers": 2, "dive_speed": 580, "gap": [1.3, 2.1],
+		"squads": [["stab", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy"]],
+		"arms": {"sets": [["punch", 2, 7]], "rest": 4.0}},
+	{"title": "Round 2: slip the grabs!",
+		"arms": {"sets": [["grab", 4, 9], ["grab", 4, 8]]}},
+	{"title": "Beware the fist of Zeus!", "divers": 2, "dive_speed": 670, "gap": [1.0, 1.6],
 		"squads": [["spear", "angry", "angry"], ["stab", "sad", "sad"], ["angry", "happy", "happy", "happy"]],
-		"lanes": [["fist"]]},
+		"arms": {"sets": [["punch", 4, 7]], "rest": 2.0}},
 
-	{"title": "The Harpy!", "divers": 2, "dive_speed": 590, "gap": [1.4, 2.2],
+	{"title": "The Harpy!", "divers": 2, "dive_speed": 680, "gap": [1.1, 1.7],
 		"giants": [{"type": "harpy", "count": 1, "troop": ["angry", "angry"]}],
-		"squads": [["spear", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy", "happy"]]},
+		"squads": [["spear", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy", "happy"]],
+		"arms": {"sets": [["grab", 2, 9]], "rest": 4.0}},
 	{"title": "Boss: The Serpent!", "clouds": ["happy", "sad", "angry"],
 		"count": 9, "max_active": 3, "speed": [340, 480], "gap": [2.0, 3.5],
-		"targets": ["snake"]},
-	{"title": "Three Cyclopes!", "divers": 2, "dive_speed": 610, "gap": [1.4, 2.1],
+		"targets": ["snake"],
+		"arms": {"sets": [["punch", 2, 7], ["grab", 2, 9]], "rest": 4.0}},
+	{"title": "Three Cyclopes!", "divers": 2, "dive_speed": 700, "gap": [1.1, 1.6],
 		"giants": [{"type": "cyclops", "count": 3, "troop": ["angry", "sad"]}],
 		"squads": [["stab", "angry", "angry"], ["flex", "sad", "sad"], ["happy", "happy", "happy"]]},
-	{"title": "Two Surfers!", "divers": 2, "dive_speed": 620, "gap": [1.3, 2.1],
+	{"title": "Two Surfers!", "divers": 2, "dive_speed": 710, "gap": [1.0, 1.6],
 		"giants": [{"type": "surfer", "count": 2, "troop": ["angry", "sad", "sad"]}],
-		"squads": [["spear", "angry", "angry"], ["flex", "flex", "sad"], ["sad", "sad", "happy", "happy"]]},
-	{"title": "Pegasus rides the lightning!", "divers": 3, "dive_speed": 630, "gap": [1.2, 2.0],
+		"squads": [["spear", "angry", "angry"], ["flex", "flex", "sad"], ["sad", "sad", "happy", "happy"]],
+		"arms": {"sets": [["grab", 2, 9], ["punch", 3, 7]], "rest": 3.0}},
+	{"title": "Pegasus rides the lightning!", "divers": 3, "dive_speed": 720, "gap": [0.9, 1.6],
 		"squads": [["horse", "angry", "angry"], ["spear", "angry", "angry"], ["flex", "sad", "sad", "sad"],
 			["happy", "happy", "happy", "happy"]],
-		"lanes": [["bolt"]]},
+		"lanes": [["bolt"]],
+		"arms": {"sets": [["punch", 4, 6]], "rest": 4.0}},
 
-	{"title": "Two Harpies!", "divers": 2, "dive_speed": 640, "gap": [1.3, 2.0],
+	{"title": "Round 3: fists and grabs!",
+		"arms": {"sets": [["punch", 6, 6], ["grab", 3, 8], ["punch", 6, 6]]}},
+	{"title": "Two Harpies!", "divers": 2, "dive_speed": 740, "gap": [1.0, 1.6],
 		"giants": [{"type": "harpy", "count": 2, "troop": ["angry", "angry"]}],
-		"squads": [["spear", "stab", "angry", "angry"], ["flex", "sad", "sad"], ["sad", "sad", "happy", "happy"]]},
-	{"title": "Shields up!", "divers": 3, "dive_speed": 660, "gap": [1.2, 1.9], "shields": true,
+		"squads": [["spear", "stab", "angry", "angry"], ["flex", "sad", "sad"], ["sad", "sad", "happy", "happy"]],
+		"arms": {"sets": [["grab", 3, 8]], "rest": 4.0}},
+	{"title": "Shields up!", "divers": 3, "dive_speed": 760, "gap": [0.9, 1.5], "shields": true,
 		"squads": [["horse", "angry", "angry"], ["spear", "stab", "angry", "angry"], ["flex", "sad", "sad", "sad"],
 			["sad", "sad", "happy", "happy"]],
-		"lanes": [["grabber", "fist"]]},
-	{"title": "March of the giants!", "divers": 3, "dive_speed": 670, "gap": [1.3, 2.0],
+		"arms": {"sets": [["grab", 2, 8], ["punch", 4, 6]], "rest": 2.0}},
+	{"title": "March of the giants!", "divers": 3, "dive_speed": 770, "gap": [1.0, 1.6],
 		"giants": [{"type": "surfer", "count": 1, "troop": ["angry", "sad", "sad"]},
 			{"type": "cyclops", "count": 2, "troop": ["angry", "angry"]},
 			{"type": "harpy", "count": 1, "troop": ["angry", "angry"]}],
-		"squads": [["horse", "angry", "angry"], ["flex", "flex", "sad", "sad"], ["sad", "sad", "happy", "happy"]]},
-	{"title": "Zeus takes aim!", "divers": 3, "dive_speed": 690, "gap": [1.1, 1.8], "shields": true,
+		"squads": [["horse", "angry", "angry"], ["flex", "flex", "sad", "sad"], ["sad", "sad", "happy", "happy"]],
+		"arms": {"sets": [["punch", 3, 7]], "rest": 5.0}},
+	{"title": "Zeus takes aim!", "divers": 3, "dive_speed": 790, "gap": [0.9, 1.4], "shields": true,
 		"squads": [["horse", "spear", "angry", "angry"], ["stab", "angry", "angry"], ["flex", "flex", "sad", "sad"],
 			["angry", "sad", "sad", "sad"]],
-		"lanes": [["finger_gun", "low_fist"], ["bolt"]]},
+		"lanes": [["finger_gun"], ["bolt"]],
+		"arms": {"sets": [["punch", 4, 6], ["grab", 3, 8]], "rest": 3.0}},
 	{"title": "Boss: Face of Zeus!", "clouds": ["sad", "angry"],
 		"count": 10, "max_active": 3, "speed": [400, 540], "gap": [2.0, 3.0],
-		"targets": ["zeus_head"]},
+		"targets": ["zeus_head"],
+		"arms": {"sets": [["punch", 4, 6], ["grab", 3, 8]], "rest": 2.0}},
 ]
 
 # "time" is how long a hazard stays before its lane rotates. "max_time" is how long a target
-# stays if it is not beaten, and "hp" is how many hits it takes. The hands take 6.5-7s per sweep, so their times cover two sweeps.
+# stays if it is not beaten, and "hp" is how many hits it takes.
 const HAZARDS := {
-	"fist": {"path": "Enemies/ZeusFist", "time": 13.0},
-	"grabber": {"path": "Enemies/ZeusHurtBox", "time": 14.0},
-	"low_fist": {"path": "Enemies2/ZeusFist", "time": 13.0},
 	"finger_gun": {"path": "Enemies/ZeusFingerGun", "time": 14.0},
 	"bolt": {"path": "Enemies2/LargeBolt", "time": 16.0},
 	"second_bolt": {"path": "Enemies3/LargeBolt", "time": 16.0},
-	"snake": {"path": "BossEnemies/ZeusSnake", "max_time": 60.0, "hp": 40, "score": 5000},
-	"zeus_head": {"path": "BossEnemies/ZeusBossHead", "max_time": 60.0, "hp": 50, "score": 10000},
+	"snake": {"path": "BossEnemies/ZeusSnake", "max_time": 80.0, "hp": 60, "score": 5000},
+	"zeus_head": {"path": "BossEnemies/ZeusBossHead", "max_time": 90.0, "hp": 75, "score": 10000},
 }
+const ZEUS_ARMS := preload("res://zeus_arms.gd")
 const HAZARD_GROUPS := ["Enemies", "Enemies2", "Enemies3", "Enemies4", "BossEnemies"]
 
 const ANNOUNCE_TIME := 3.0
@@ -135,6 +155,7 @@ var _generation := 0
 var _active_hazards: Array[String] = []
 var _pending_targets := 0
 var _fades := {}
+var _arms: Node2D
 
 var _announcer: CanvasLayer
 var _title: Label
@@ -151,6 +172,8 @@ func _ready() -> void:
 	for group_name in HAZARD_GROUPS:
 		for enemy in _world.get_node(group_name).get_children():
 			_switch_off(enemy)
+	_arms = ZEUS_ARMS.new()
+	add_child(_arms)
 
 func start(first_wave: int = FIRST_WAVE) -> void:
 	if _running:
@@ -167,6 +190,7 @@ func stop() -> void:
 	_running = false
 	_generation += 1
 	_spawner.stop()
+	_arms.stop()
 	_announcer.visible = false
 	for key in _active_hazards.duplicate():
 		_hazard_off(key)
@@ -193,13 +217,20 @@ func _play_wave(wave: Dictionary) -> void:
 		_pending_targets += 1
 		_run_target(target, generation)
 
-	await _spawner.run_wave(wave)
+	var arms: Dictionary = wave.get("arms", {})
+	if not wave.has("squads") and not wave.has("clouds"):
+		await _arms.play_round(arms["sets"])
+	else:
+		if not arms.is_empty():
+			_arms.harass(arms["sets"], arms["rest"])
+		await _spawner.run_wave(wave)
 	while _running and _pending_targets > 0:
 		await get_tree().process_frame
 	if not _running:
 		return
 
 	_generation += 1
+	_arms.stop()
 	for key in _active_hazards.duplicate():
 		_hazard_off(key)
 	await _reward_wave()
@@ -245,6 +276,7 @@ func _endless_wave(number: int) -> Dictionary:
 			"speed": [mini(420 + game_round * 25, 500), mini(560 + game_round * 40, 700)],
 			"gap": [1.5, 2.5],
 			"targets": [["snake", "zeus_head"][game_round % 2]],
+			"arms": {"sets": [["punch", 4, 6], ["grab", 3, 8]], "rest": 2.0},
 		}
 
 	var leaders := ["horse", "spear", "stab"]
@@ -258,13 +290,12 @@ func _endless_wave(number: int) -> Dictionary:
 		"squads": squads,
 		"shields": step == 0,
 		"divers": mini(3 + game_round / 2, 4),
-		"dive_speed": mini(690 + extra * 10, 830),
-		"gap": [maxf(1.1 - extra * 0.03, 0.8), maxf(1.8 - extra * 0.05, 1.3)],
+		"dive_speed": mini(790 + extra * 10, 900),
+		"arms": {"sets": [["punch", mini(4 + game_round * 2, 8), 6], ["grab", 3, 8]], "rest": maxf(6.0 - game_round, 3.0)},
+		"gap": [maxf(0.9 - extra * 0.03, 0.6), maxf(1.4 - extra * 0.05, 1.0)],
 	}
 	if step == 0:
-		var arms := ["fist", "grabber", "low_fist", "finger_gun"]
-		arms.shuffle()
-		wave["lanes"] = [arms, ["bolt", "second_bolt"]]
+		wave["lanes"] = [["finger_gun"], ["bolt", "second_bolt"]]
 	elif step == 1:
 		wave["giants"] = [{"type": "surfer", "count": mini(1 + game_round, 3), "troop": ["angry", "angry", "sad"]},
 			{"type": "cyclops", "count": mini(3 + game_round, 4), "troop": ["angry", "angry"]}]

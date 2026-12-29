@@ -2,11 +2,11 @@ extends Area2D
 
 @export var fall_speed: float = 700.0
 @export var bottom_limit: float = 2000.0
-@export var respawn_wait: float = 30.0
+@export var respawn_wait: float = 45.0
 
 # Adjust these weights in the Inspector to tune drop rates (higher = more common)
 @export var weight_fire: float = 25.0
-@export var weight_life_max: float = 25.0
+@export var weight_life_max: float = 12.0
 @export var weight_flight_power: float = 25.0
 @export var weight_fire_cooldown: float = 25.0
 
@@ -84,4 +84,4 @@ func _apply_effect(body: Node) -> void:
 				body.add_flap_strength(100.0)
 		"fire_cooldown":
 			if body.has_method("add_shot_speed"):
-				body.add_shot_speed(200.0)
+				body.add_shot_speed(150.0)

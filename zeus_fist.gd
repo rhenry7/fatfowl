@@ -1,6 +1,5 @@
 extends Area2D
-@onready var hand := $"."
-@onready var sprite:AnimatedSprite2D = $AnimatedSprite2D
+# One of Zeus's fists. zeus_arms.gd moves it.
 
 func deactivate():
 	visible = false
@@ -22,53 +21,19 @@ func activate():
 		if child is CollisionShape2D:
 			child.disabled = false
 
-func _process(delta: float) -> void:
-	pass
-
 func _ready():
 	process_mode = Node.PROCESS_MODE_DISABLED
-	position.x = get_viewport().size.x * 0.2
-	position.y = 100
 	add_to_group("hazard")
 	add_to_group("ZeusHand")
 	connect("body_entered", Callable(self, "_on_hit"))
-	respawn()
 
 func _on_hit(body: Node2D) -> void:
-	if body.name == "Bird":
-		body.take_damage()
-		get_tree().current_scene.get_node("Pausable/Audio/Punch").play()
-		get_tree().current_scene.get_node("Pausable/Audio/FallDamage").play()
-		await get_tree().create_timer(0.5, false, true).timeout
-		get_tree().current_scene.get_node("Pausable/Audio/AcceptYourFate").play()
-		#var off_screen_pos: Vector2 = Vector2(randf_range(-100, 1000), 1000)  # or wherever "out of frame" is
-		#var tween_out = create_tween()
-		#tween_out.tween_property(hand, "position", off_screen_pos, 4.0)
-		#await get_tree().create_timer(3, false, true).timeout
-
-		
-func respawn() -> void:
-	while true:
-		# Wait 15 seconds before starting
-		#await get_tree().create_timer(0, false, true).timeout
-		if not get_tree().paused:
-			# Slide hand into frame
-			var height = get_viewport().size.y * 0.1
-			var width = -550
-			var final_pos: Vector2 = Vector2(width, 100) 
-			var tween = create_tween()
-			tween.tween_property(hand, "position", final_pos, 2)
-			## Wait for tween to finish
-			await tween.finished
-			 
-			# Stay on screen time
-			await get_tree().create_timer(2, false, true).timeout
-			
-			var off_screen_pos: Vector2 = Vector2(width, 900)  # or wherever "out of frame" is
-			var tween_out = create_tween()
-			tween_out.tween_property(hand, "position", off_screen_pos, 2.5)
-			
-			# Wait for exit animation to finish
-			await tween_out.finished
-		else:
-			await get_tree().process_frame
+	if body.name != "Bird" or body.is_protected():
+		return
+	body.take_damage()
+	var audio := get_tree().current_scene.get_node("Pausable/Audio")
+	audio.get_node("Punch").play()
+	audio.get_node("FallDamage").play()
+	await get_tree().create_timer(0.5, false, true).timeout
+	if not audio.get_node("AcceptYourFate").playing:
+		audio.get_node("AcceptYourFate").play()

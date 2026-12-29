@@ -19,7 +19,7 @@ func on_hit() -> int:
 	if _health.take_hit():
 		var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")
 		if bird:
-			bird.add_kill()
+			bird.add_kill(true)
 		ScorePopup.spawn($CollisionShape2D.global_position, kill_score)
 		Effects.punch(40.0)
 		deactivate()
@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 func _run_attack_loop() -> void:
 	while true:
 		sprite.play("default")
-		await get_tree().create_timer(5.0, false).timeout
+		await get_tree().create_timer(3.8, false).timeout
 		# await sprite.animation_finished
 		_fire()
 

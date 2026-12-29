@@ -1,4 +1,5 @@
 extends CharacterBody2D
+const KILL_SOUND := preload("res://audio/dull_explosion.wav")
 const GRAVITY = 100.0
 # const FLAP_STRENGTH = -350.0 # original speed
 var FLAP_STRENGTH = -350.0
@@ -10,7 +11,9 @@ var MAX_HEARTS := 3
 var HEARTS := 3
 var IS_DEAD := false
 var is_invincible := false
-var invincibility_duration := 3.0  # Increased to match usage
+# Set while one of Zeus's hands is holding the bird.
+var is_caught := false
+var invincibility_duration := 1.6
 var fireball = preload("res://fireball.tscn")
 const GREEK_FREAK_FONT = preload("res://Greek-Freak.ttf")
 var shots_fired: int = 0
@@ -36,8 +39,9 @@ const DASH_COOLDOWN := 2.0
 const DOUBLE_TAP_WINDOW := 0.3
 # Galaga-style ammo: only this many shots can be in the air at once. A shot comes back
 # when it hits something or leaves the screen, so hits reload faster than misses.
-const MAX_SHOTS_LIMIT := 6
-const SHOT_SPEED_LIMIT := 2400.0
+const MAX_SHOTS_LIMIT := 5
+const SHOT_SPEED_LIMIT := 1600.0
+const MAX_HEARTS_LIMIT := 5
 # The ammo circles use the same red as the fireball drawing.
 const AMMO_COLOR := Color("#ff3303")
 const AMMO_ICON_SIZE := 52
@@ -47,6 +51,7 @@ var _shots_in_air := 0
 # Kills in a row without a missed shot. Each one raises the pitch of the kill sound.
 var kill_streak := 0
 var _kill_sound: AudioStreamPlayer
+var _big_kill_sound: AudioStreamPlayer
 var _ammo_row: HBoxContainer
 var _dash_active := false
 var _dash_dir := 0
@@ -54,8 +59,11 @@ var _dash_timer := 0.0
 var _cooldown_timer := 0.0
 var _last_tap_time := {"fly-left": -1.0, "fly-right": -1.0}
 
+func is_protected() -> bool:
+	return IS_DEAD or is_invincible or is_caught
+
 func fall_damage():
-	if IS_DEAD or is_invincible:
+	if is_protected():
 		return  # Ignore damage if dead or invincible
 	damage_taken += 1
 	get_tree().current_scene.get_node("Pausable/Audio/FallDamage").play()
@@ -139,9 +147,18 @@ func _setup_ammo() -> void:
 		_ammo_row.add_child(icon)
 	_update_ammo()
 
-	_kill_sound = AudioStreamPlayer.new()
-	_kill_sound.stream = get_tree().current_scene.get_node("Pausable/Audio/Bloop").stream
-	add_child(_kill_sound)
+	_kill_sound = _add_sound_player(KILL_SOUND, 0.0)
+	_big_kill_sound = _add_sound_player(KILL_SOUND, 3.0)
+	_big_kill_sound.pitch_scale = 0.6
+
+# Lets a few explosions overlap instead of cutting each other off.
+func _add_sound_player(stream: AudioStream, volume: float) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	player.volume_db = volume
+	player.max_polyphony = 4
+	add_child(player)
+	return player
 
 # Bright icons are ready to fire, faint ones are in the air.
 func _update_ammo() -> void:
@@ -182,19 +199,28 @@ func _on_body_entered(body):
 
 	
 func hide_body():
-	print("hide body function")
-	is_invincible = true
+	is_caught = true
 	sprite.visible = false
-	await get_tree().create_timer(3).timeout
+	await get_tree().create_timer(2.5, false).timeout
 	sprite.visible = true
-	is_invincible = false
 	position.x = 300
 	position.y = -2000
+	is_caught = false
+	if IS_DEAD:
+		return
+	# A moment of safety after being let go.
+	is_invincible = true
+	await start_invincibility_visual()
+	is_invincible = false
 		
-func add_kill() -> void:
+# big is for giants and bosses, which get a deeper, slower explosion.
+func add_kill(big := false) -> void:
 	enemies_killed += 1
-	_kill_sound.pitch_scale = minf(1.0 + kill_streak * 0.08, 2.0)
-	_kill_sound.play()
+	if big:
+		_big_kill_sound.play()
+	else:
+		_kill_sound.pitch_scale = minf(1.0 + kill_streak * 0.03, 1.3)
+		_kill_sound.play()
 	kill_streak += 1
 
 func add_max_shots() -> void:
@@ -202,7 +228,7 @@ func add_max_shots() -> void:
 	_update_ammo()
 
 func add_max_hearts() -> void:
-	MAX_HEARTS = mini(MAX_HEARTS + 1, hearts_container.get_child_count())
+	MAX_HEARTS = mini(MAX_HEARTS + 1, MAX_HEARTS_LIMIT)
 
 func add_flap_strength(amount: float) -> void:
 	FLAP_STRENGTH -= amount
@@ -211,8 +237,7 @@ func add_shot_speed(amount: float) -> void:
 	SHOT_SPEED = minf(SHOT_SPEED + amount, SHOT_SPEED_LIMIT)
 
 func take_damage():
-	print("is invincible", is_invincible)
-	if IS_DEAD or is_invincible:
+	if is_protected():
 		return  # Ignore damage if dead or invincible
 	damage_taken += 1
 	# Start invincibility period
@@ -329,7 +354,7 @@ func _physics_process(delta: float) -> void:
 	velocity.y = clamp(velocity.y, FLAP_STRENGTH, GRAVITY)
 	velocity.x = 0
 	position.y = clamp(position.y, TOP_Y, BOTTOM_Y)
-	position.x = clamp(position.x, -250, 2500)
+	position.x = clamp(position.x, 20, 2500) # 20 is the left edge of the screen
 	
 	if(position.y > 1000):
 		fall_damage()
@@ -374,7 +399,7 @@ func _update_dash(delta: float) -> void:
 			_last_tap_time[action] = now
 
 func _try_fire() -> void:
-	if _shots_in_air < MAX_SHOTS:
+	if not is_caught and _shots_in_air < MAX_SHOTS:
 		shoot()
 
 func _get_horizontal_velocity() -> float:

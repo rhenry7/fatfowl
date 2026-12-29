@@ -8,7 +8,8 @@ extends Area2D
 @onready var animated_sprite = $Coin  # Reference to the animated sprite
 @onready var collision = $CoinShape
 
-var coins = ["Ruby", "Gold", "Silver"];
+# How common each coin is. Rubies give an extra shot, so they are rare.
+var coin_weights = {"Gold": 6, "Silver": 3, "Ruby": 1}
 var coin_type = "Silver"
 func _ready():
 	_randomize_coin()
@@ -39,7 +40,7 @@ func respawn() -> void:
 	# Randomize horizontal position for variety 
 
 func _randomize_coin() -> void:
-	coin_type = coins[randi() % coins.size()]
+	coin_type = coin_weights.keys()[RandomNumberGenerator.new().rand_weighted(coin_weights.values())]
 	animated_sprite.play(coin_type)
 	
 func _on_body_entered(body):

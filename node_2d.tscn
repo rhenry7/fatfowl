@@ -1,5 +1,6 @@
 [gd_scene load_steps=249 format=3 uid="uid://bqstytux2devd"]
 
+[ext_resource type="Script" path="res://moving_sky.gd" id="sky_1"]
 [ext_resource type="Script" uid="uid://b2e37cil2lsl7" path="res://bird.gd" id="1_0hol4"]
 [ext_resource type="Script" uid="uid://c0e8buo2coems" path="res://main.gd" id="1_2hxjc"]
 [ext_resource type="Texture2D" uid="uid://0rkut7xq4kyi" path="res://background/cloud-background-12.png" id="2_py13h"]
@@ -52,7 +53,7 @@
 [ext_resource type="Script" uid="uid://827l47dwryni" path="res://game_over_scroll.gd" id="29_sduiw"]
 [ext_resource type="Texture2D" uid="uid://drp6fjuqoyjur" path="res://animation/pausemenu/pause-menu-7.png" id="29_ywe1r"]
 [ext_resource type="Texture2D" uid="uid://po6x3uugsypu" path="res://Untitled_Artwork-4 4.png" id="30_6uidu"]
-[ext_resource type="AudioStream" uid="uid://cmwicrc4ner01" path="res://audio/bird-beat-2.ogg" id="30_24dk6"]
+[ext_resource type="AudioStream" uid="uid://b72wy6u0s5hgs" path="res://audio/space_city.ogg" id="30_24dk6"]
 [ext_resource type="AudioStream" uid="uid://dgfdklhnah2rf" path="res://audio/zapped-sound.ogg" id="31_24dk6"]
 [ext_resource type="Texture2D" uid="uid://cnyjvbfr71xsp" path="res://animation/zeus/blink/ZeusBlink-1 8.png" id="31_ojpun"]
 [ext_resource type="Texture2D" uid="uid://bjx86nawr6pso" path="res://Untitled_Artwork-5 3.png" id="31_qu7as"]
@@ -86,20 +87,16 @@
 [ext_resource type="Texture2D" uid="uid://cmowkrdk52l4" path="res://enemies/happycloud/happy_thunder-5 4.png" id="46_d88dk"]
 [ext_resource type="AudioStream" uid="uid://cg1am88lwblej" path="res://audio/fall_damage.ogg" id="46_qphy4"]
 [ext_resource type="Texture2D" uid="uid://2xjnnb2tibf1" path="res://enemies/happycloud/happy_thunder-6 3.png" id="47_122lf"]
-[ext_resource type="Texture2D" uid="uid://d4jhgno077wc5" path="res://background/SkyBG_Ikarus/Untitled_Artwork-3 7.png" id="47_jqeos"]
 [ext_resource type="Texture2D" uid="uid://b43h6f26au6xd" path="res://background/SkyBG_Ikarus/Untitled_Artwork-11 2.png" id="48_4mm8g"]
 [ext_resource type="AudioStream" uid="uid://mjclw1xun8ur" path="res://audio/zeus/zeus_rant_1.ogg" id="48_bxemi"]
 [ext_resource type="Texture2D" uid="uid://cf2mfosywro2v" path="res://enemies/happycloud/happy_thunder-7 3.png" id="48_r3ryn"]
 [ext_resource type="Texture2D" uid="uid://du3k5dxbh0ql2" path="res://enemies/happycloud/happy_thunder-8 3.png" id="49_7ct8v"]
-[ext_resource type="Texture2D" uid="uid://bn0gatyv4wd0t" path="res://background/SkyBG_Ikarus/Untitled_Artwork-5 6.png" id="49_kaf2f"]
 [ext_resource type="AudioStream" uid="uid://bnchmbuo6rkhd" path="res://audio/zeus/zeus_rant_2.ogg" id="49_qoxh5"]
 [ext_resource type="Texture2D" uid="uid://bafieualswj0e" path="res://BirdGrab-1.png" id="49_qu7as"]
-[ext_resource type="Texture2D" uid="uid://dv455lx7sg7s7" path="res://background/SkyBG_Ikarus/Untitled_Artwork-4 7.png" id="50_3r3gr"]
 [ext_resource type="AudioStream" uid="uid://b8w05j4qevf0b" path="res://audio/zeus/zeus_rant_3.ogg" id="50_d8e56"]
 [ext_resource type="Texture2D" uid="uid://bdevpd2sa045e" path="res://BirdGrab-2.png" id="50_lyuya"]
 [ext_resource type="Texture2D" uid="uid://fa5rdwqw35s5" path="res://enemies/happycloud/happy_thunder-9 3.png" id="50_sg3tl"]
 [ext_resource type="Texture2D" uid="uid://pgqv6mpr0iuu" path="res://enemies/happycloud/happy_thunder-10.png" id="51_0fsb4"]
-[ext_resource type="Texture2D" uid="uid://drbgfomf317o7" path="res://background/SkyBG_Ikarus/Untitled_Artwork-1 12.png" id="51_2djs3"]
 [ext_resource type="Texture2D" uid="uid://p0q6nn4r117x" path="res://BirdGrab-3.png" id="51_5fipt"]
 [ext_resource type="Texture2D" uid="uid://dpy6fiy4pbccm" path="res://animation/Fireball/Bird_Shoot.png" id="51_7vfuv"]
 [ext_resource type="AudioStream" uid="uid://bjax2maov1yb8" path="res://audio/zeus/accept_your_fate.ogg" id="51_jinwr"]
@@ -1017,7 +1014,7 @@ stream = ExtResource("56_d8e56")
 
 [node name="Music" type="AudioStreamPlayer2D" parent="Pausable/Audio"]
 stream = ExtResource("30_24dk6")
-volume_db = -6.304
+volume_db = -12.0
 autoplay = true
 
 [node name="Bloop" type="AudioStreamPlayer2D" parent="Pausable/Audio"]
@@ -1146,9 +1143,6 @@ position = Vector2(19.3, -180)
 scale = Vector2(1.2478814, 1.2615854)
 sprite_frames = SubResource("SpriteFrames_jinwr")
 
-[node name="Sprite2D13" type="Sprite2D" parent="Pausable/Sky"]
-texture = ExtResource("51_2djs3")
-
 [node name="ZeusBlink" type="AnimatedSprite2D" parent="Pausable/Sky"]
 position = Vector2(100.99999, 54)
 scale = Vector2(1.2536585, 1.2536585)
@@ -1157,33 +1151,13 @@ animation = &"blink"
 autoplay = "blink"
 script = ExtResource("7_24dk6")
 
-[node name="Parallax2D12" type="Parallax2D" parent="Pausable/Sky"]
-repeat_size = Vector2(6000, 0)
-autoscroll = Vector2(10, 0)
-
-[node name="Sprite2D8" type="Sprite2D" parent="Pausable/Sky/Parallax2D12"]
-texture = ExtResource("47_jqeos")
-
 [node name="Parallax2D9" type="Parallax2D" parent="Pausable/Sky"]
-repeat_size = Vector2(2000, 0)
-autoscroll = Vector2(-5, 0)
 
 [node name="Sprite2D9" type="Sprite2D" parent="Pausable/Sky/Parallax2D9"]
 texture = ExtResource("48_4mm8g")
 
-[node name="Parallax2D11" type="Parallax2D" parent="Pausable/Sky"]
-repeat_size = Vector2(10000, 0)
-autoscroll = Vector2(-20, 0)
-
-[node name="Sprite2D11" type="Sprite2D" parent="Pausable/Sky/Parallax2D11"]
-texture = ExtResource("49_kaf2f")
-
-[node name="Parallax2D10" type="Parallax2D" parent="Pausable/Sky"]
-repeat_size = Vector2(5000, 0)
-autoscroll = Vector2(20, 0)
-
-[node name="Sprite2D12" type="Sprite2D" parent="Pausable/Sky/Parallax2D10"]
-texture = ExtResource("50_3r3gr")
+[node name="MovingClouds" type="Node2D" parent="Pausable/Sky"]
+script = ExtResource("sky_1")
 
 [node name="Bird" type="CharacterBody2D" parent="Pausable" groups=["player"]]
 position = Vector2(-812, 114)

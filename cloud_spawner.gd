@@ -22,22 +22,22 @@ const ADVANCED_CLOUD_SCENE = preload("res://advanced_clouds.tscn")
 # tint is optional and colours the drawing (multiplied, so white changes nothing).
 const CLOUD_TYPES := {
 	"happy": {"role": "bee", "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 0.9, "hits_required": 1, "kill_score": 100},
-	"sad": {"role": "bee", "tint": Color(1.0, 0.83, 1.05), "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.0, "hits_required": 1, "kill_score": 100},
-	"angry": {"role": "butterfly", "tint": Color(1.0, 0.54, 0.56), "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.2, "hits_required": 1, "kill_score": 100},
-	"flex": {"role": "butterfly", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.0, "hits_required": 2, "kill_score": 300},
-	"spear": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.1, "hits_required": 3, "kill_score": 300},
-	"stab": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 2.0, "speed_scale": 1.25, "hits_required": 3, "kill_score": 300},
-	"horse": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 1.5, "speed_scale": 0.7, "hits_required": 5, "kill_score": 600},
+	"sad": {"role": "bee", "tint": Color(1.0, 0.83, 1.05), "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.0, "hits_required": 2, "kill_score": 100},
+	"angry": {"role": "butterfly", "tint": Color(1.0, 0.54, 0.56), "scene": NORMAL_CLOUD_SCENE, "weight": 5.0, "speed_scale": 1.2, "hits_required": 2, "kill_score": 100},
+	"flex": {"role": "butterfly", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.0, "hits_required": 3, "kill_score": 300},
+	"spear": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 3.0, "speed_scale": 1.1, "hits_required": 5, "kill_score": 300},
+	"stab": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 2.0, "speed_scale": 1.25, "hits_required": 5, "kill_score": 300},
+	"horse": {"role": "leader", "scene": ADVANCED_CLOUD_SCENE, "weight": 1.5, "speed_scale": 0.7, "hits_required": 8, "kill_score": 600},
 }
 
 # speed is in pixels per second at GIANT_BASE_DIVE_SPEED; waves with faster dives have faster giants.
 # weave is how far it swings up and down on the way, in pixels, and weave_rate how quickly.
 # single_file puts the troop in one line behind it instead of in pairs.
 const GIANT_TYPES := {
-	"cyclops": {"scene": preload("res://cyclops.tscn"), "speed": 150.0, "weave": 0.0, "hp": 12, "kill_score": 2000},
-	"harpy": {"scene": preload("res://harpy.tscn"), "speed": 240.0, "weave": 170.0, "hp": 8, "kill_score": 2000},
+	"cyclops": {"scene": preload("res://cyclops.tscn"), "speed": 150.0, "weave": 0.0, "hp": 20, "kill_score": 2000},
+	"harpy": {"scene": preload("res://harpy.tscn"), "speed": 240.0, "weave": 170.0, "hp": 14, "kill_score": 2000},
 	"surfer": {"scene": preload("res://surfer.tscn"), "speed": 320.0, "weave": 280.0, "weave_rate": 1.2,
-		"tilts": true, "single_file": true, "hp": 5, "kill_score": 1500},
+		"tilts": true, "single_file": true, "hp": 9, "kill_score": 1500},
 }
 const GIANT_BASE_DIVE_SPEED := 540.0
 const GIANT_START_X := 1500.0
@@ -81,7 +81,7 @@ const AIM_LEAD := 0.35
 # Clouds shake for this long before diving, as a warning.
 const WIND_UP_TIME := 0.45
 # Each cloud leaves for good after this many dives, so a wave always ends.
-const DIVES_PER_CLOUD := 2
+const DIVES_PER_CLOUD := 3
 const LEADER_CHANCE := 0.4
 const MAX_ESCORTS := 2
 # No cloud dives faster than this, however late the wave or quick the cloud.

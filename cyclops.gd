@@ -69,7 +69,7 @@ func on_hit() -> int:
 		return 0
 	var bird = get_tree().current_scene.get_node_or_null("Pausable/Bird")
 	if bird and bird.has_method("add_kill"):
-		bird.add_kill()
+		bird.add_kill(true)
 	ScorePopup.spawn(center(), _kill_score)
 	Effects.punch(30.0)
 	_leave()
